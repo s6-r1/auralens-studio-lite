@@ -12,6 +12,26 @@ if ROOT_DIR not in sys.path:
 import server
 
 
+def _resolve_api_path(request_handler, method: str) -> str:
+    """Resolve the logical /api/* route even when Vercel rewrites self.path to /api/index.py."""
+    parsed = urllib.parse.urlparse(request_handler.path)
+    qs = urllib.parse.parse_qs(parsed.query)
+    if qs.get('route'):
+        return '/api/' + qs['route'][0].strip('/')
+
+    if parsed.path in ('/api/index', '/api/index.py'):
+        for header_name in ('x-vercel-original-url', 'x-forwarded-uri', 'x-invoke-path'):
+            raw_val = request_handler.headers.get(header_name)
+            if raw_val:
+                hdr_path = urllib.parse.urlparse(raw_val).path
+                if hdr_path.startswith('/api/') and hdr_path not in ('/api/index', '/api/index.py'):
+                    return hdr_path
+        if method == 'GET':
+            return '/api/health'
+
+    return parsed.path
+
+
 class handler(BaseHTTPRequestHandler):
     """Vercel-compatible HTTP request handler for AuraLens Studio Lite API routes."""
 
@@ -24,11 +44,11 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
+        path = _resolve_api_path(self, 'GET')
         if not server.handle_api_get(self, path):
             self.send_error(404, "Endpoint not found")
 
     def do_POST(self):
-        path = urllib.parse.urlparse(self.path).path
+        path = _resolve_api_path(self, 'POST')
         if not server.handle_api_post(self, path):
             self.send_error(404, "Endpoint not found")

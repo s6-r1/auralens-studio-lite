@@ -8,8 +8,24 @@
   },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
+      "source": "/api/health",
+      "destination": "/api/index.py?route=health"
+    },
+    {
+      "source": "/api/convert-heic",
+      "destination": "/api/index.py?route=convert-heic"
+    },
+    {
+      "source": "/api/export-heic",
+      "destination": "/api/index.py?route=export-heic"
+    },
+    {
+      "source": "/api/create-aae",
+      "destination": "/api/index.py?route=create-aae"
+    },
+    {
+      "source": "/api/export-package",
+      "destination": "/api/index.py?route=export-package"
     }
   ]
 }

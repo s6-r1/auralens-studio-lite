@@ -830,8 +830,17 @@ document.addEventListener('DOMContentLoaded', () => {
             toastIcon: '✓'
           };
         }
+        let errText = '';
+        try {
+          errText = (await resp.text()).slice(0, 140);
+        } catch (_readErr) {
+          // Ignore response body read error
+        }
+        console.warn('/api/export-heic failed:', resp.status, errText);
         if (resp.status === 413) {
           showToast('Photo exceeds 4.5 MB serverless upload limit — downloading JPEG + .AAE instead.', '⚠️');
+        } else {
+          showToast(`HEIC server error (HTTP ${resp.status}) — falling back to JPEG + .AAE.`, '⚠️');
         }
       } catch (e) {
         console.warn('HEIC export endpoint error, falling back to JPEG + .AAE:', e);

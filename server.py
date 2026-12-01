@@ -786,6 +786,23 @@ def _send_bytes(handler, status: int, content_type: str, data: bytes, headers=No
     handler.wfile.write(data)
 
 
+def _read_request_body(handler) -> bytes:
+    """Read request body from Content-Length or fall back to reading until EOF."""
+    raw_len = handler.headers.get('Content-Length')
+    if raw_len is not None:
+        try:
+            length = int(raw_len)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return b''
+        return handler.rfile.read(length)
+    try:
+        return handler.rfile.read()
+    except Exception:
+        return b''
+
+
 def _read_json_meta(handler) -> dict:
     meta_header = handler.headers.get('X-Photo-Meta', '')
     if not meta_header:
@@ -813,11 +830,10 @@ def handle_api_post(handler, path: str) -> bool:
     """Handle /api/* POST routes for both local server.py and Vercel api/index.py."""
     if path == '/api/convert-heic':
         try:
-            content_length = int(handler.headers.get('Content-Length', 0))
-            if content_length <= 0:
+            heic_bytes = _read_request_body(handler)
+            if not heic_bytes:
                 handler.send_error(400, "Empty payload")
                 return True
-            heic_bytes = handler.rfile.read(content_length)
             jpeg_bytes = convert_heic_to_jpeg_bytes(heic_bytes)
             _send_bytes(handler, 200, 'image/jpeg', jpeg_bytes)
         except Exception as e:
@@ -826,12 +842,10 @@ def handle_api_post(handler, path: str) -> bool:
 
     if path == '/api/export-heic':
         try:
-            content_length = int(handler.headers.get('Content-Length', 0))
-            if content_length <= 0:
+            uploaded_bytes = _read_request_body(handler)
+            if not uploaded_bytes:
                 handler.send_error(400, "Empty payload")
                 return True
-
-            uploaded_bytes = handler.rfile.read(content_length)
             defaults = {
                 'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
                 'style_index': 1, 'style_version': 3, 'tone': 0.0, 'color': 0.0, 'intensity': 1.0,
@@ -854,8 +868,8 @@ def handle_api_post(handler, path: str) -> bool:
 
     if path == '/api/create-aae':
         try:
-            content_length = int(handler.headers.get('Content-Length', 0))
-            payload = json.loads(handler.rfile.read(content_length)) if content_length > 0 else {}
+            raw_body = _read_request_body(handler)
+            payload = json.loads(raw_body) if raw_body else {}
             style_param = payload.get('style_key') or payload.get('style_name') or payload.get('style_id') or 'amber'
             aae_bytes = generate_apple_aae(
                 model=payload.get('model', 'iPhone 18 Pro'),
@@ -877,12 +891,10 @@ def handle_api_post(handler, path: str) -> bool:
 
     if path == '/api/export-package':
         try:
-            content_length = int(handler.headers.get('Content-Length', 0))
-            if content_length <= 0:
+            uploaded_bytes = _read_request_body(handler)
+            if not uploaded_bytes:
                 handler.send_error(400, "Empty payload")
                 return True
-
-            uploaded_bytes = handler.rfile.read(content_length)
             defaults = {
                 'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
                 'style_name': 'Amber', 'style_key': 'amber', 'style_index': 4, 'style_version': 3,
