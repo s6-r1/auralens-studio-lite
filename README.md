@@ -34,8 +34,8 @@
 
 ### 1. Vercel (Free Hobby Plan — Serverless Python + Static CDN)
 1. Import the private `auralens-studio-lite` GitHub repository in the [Vercel Dashboard](https://vercel.com/new).
-2. Vercel automatically detects `vercel.json`, `requirements.txt` (`pillow` + `pillow-heif`), and `api/index.py`, serving static assets from the CDN and routing `/api/*` requests to Python serverless functions (`pillow-heif` engine).
-3. **Hobby Plan Note:** Serverless request/response payloads are capped at **4.5 MB** (HEIC photos up to ~4 MB pass through untouched; larger JPEG/PNG uploads are automatically re-encoded below the threshold before `.HEIC` grafting, or fall back cleanly to `JPEG + .AAE`).
+2. Vercel automatically detects `server.py` (`Handler`) and `requirements.txt` (`pillow` + `pillow-heif`), serving static assets and `/api/*` endpoints with the `pillow-heif` engine.
+3. **Hobby Plan Note:** Serverless request/response payloads are capped at **4.5 MB** (HEIC photos up to ~3.9 MB pass through untouched; larger JPEG/PNG uploads are automatically re-encoded below the threshold before `.HEIC` grafting, or fall back cleanly to `JPEG + .AAE`).
 
 ### 2. Docker / Cloud PaaS (Render, Railway, Fly.io, Cloud Run)
 The included `Dockerfile` installs `ffmpeg` and `libheif-examples` and binds to `0.0.0.0:$PORT` with no 4.5 MB upload limit:
@@ -59,8 +59,6 @@ Starts the web app on `http://127.0.0.1:8000` and opens it in your default brows
 
 ```
 auralens-studio-lite/
-├── api/
-│   └── index.py           # Vercel Python serverless handler (/api/*)
 ├── assets/
 │   └── logo.png           # App logo
 ├── index.html             # Liquid Glass image-only workspace
@@ -70,7 +68,7 @@ auralens-studio-lite/
 ├── server.py              # HTTP server & multi-backend HEIC engine (sips / pillow-heif / libheif)
 ├── style_porter.py        # ISO-BMFF HEIF Photographic Style grafting engine
 ├── requirements.txt       # Python dependencies for Vercel (pillow, pillow-heif)
-├── vercel.json            # Vercel serverless routing & bundle config
+├── vercel.json            # Vercel project schema config
 ├── Dockerfile             # Production Linux container (Python 3.12 + libheif + ffmpeg)
 ├── .gitignore             # Ignored caches & logs
 ├── piexif.js              # Client-side JPEG EXIF editor (MIT License)
