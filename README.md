@@ -41,33 +41,6 @@
 
 ---
 
-## 🚀 Quick Start & Cloud Hosting
-
-### 1. Vercel (Live Production — Free Hobby Plan)
-**Live deployment:** https://auralens-studio-lite.vercel.app
-
-1. Import the `auralens-studio-lite` GitHub repository in the [Vercel Dashboard](https://vercel.com/new).
-2. Vercel automatically detects `server.py` (`Handler`) and `requirements.txt` (`pillow` + `pillow-heif`), serving static assets and `/api/*` endpoints with the `pillow-heif` engine.
-3. **Hobby Plan Note:** Serverless request/response payloads are capped at **4.5 MB** (HEIC photos up to ~3.9 MB pass through untouched; larger JPEG/PNG uploads are automatically re-encoded below the threshold before `.HEIC` grafting, or fall back cleanly to `JPEG + .AAE`).
-
-### 2. Docker / Cloud PaaS (Render, Railway, Fly.io, Cloud Run)
-The included `Dockerfile` installs `ffmpeg` and `libheif-examples` and binds to `0.0.0.0:$PORT` with no 4.5 MB upload limit:
-
-```bash
-docker build -t auralens-studio-lite .
-docker run --rm -p 8000:8000 auralens-studio-lite
-```
-
-Then open `http://localhost:8000`. Any Docker-compatible host that injects `PORT` will automatically bind to `0.0.0.0:$PORT` with `--no-browser`.
-
-### 3. Local Python Server
-```bash
-python3 server.py
-```
-Starts the web app on `http://127.0.0.1:8000` and opens it in your default browser.
-
----
-
 ## 📁 Repository Structure
 
 ```
