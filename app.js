@@ -29,9 +29,9 @@ document.addEventListener('DOMContentLoaded', () => {
     files: [], // Array of { id, file, name, isHeic, origDataUrl, rawBuffer, status }
     activeIndex: 0,
     selectedDevice: 'iphone-18-pro',
-    selectedStyle: 'amber',
-    toneBias: 20,
-    colorBias: 40,
+    selectedStyle: 'standard',
+    toneBias: 0,
+    colorBias: 0,
     intensity: 1.0,
     renderStyle: true,
     unlockPortrait: true,
@@ -510,7 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updatePhotoOptionsSummaryBadge() {
     if (!photoOptionsSummaryBadge) return;
     const profile = DEVICE_PROFILES[state.selectedDevice] || {};
-    const style = PHOTOGRAPHIC_STYLES[state.selectedStyle] || { name: 'Amber' };
+    const style = PHOTOGRAPHIC_STYLES[state.selectedStyle] || { name: 'Standard' };
     const formatLabel = (selectFormat && selectFormat.value === 'jpeg') ? 'JPEG' : 'HEIC';
     photoOptionsSummaryBadge.textContent = `${profile.model || 'iPhone 18 Pro'} • ${style.name} • ${formatLabel}`;
   }
@@ -1064,7 +1064,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const baseName = item.name.replace(/\.[^/.]+$/, '');
     const profile = metadataEngine.profiles[state.selectedDevice] || metadataEngine.profiles['iphone-18-pro'] || metadataEngine.profiles['iphone-16-pro'];
     const modelTag = profile.model.replace(/\s+/g, '');
-    const styleObj = metadataEngine.styles[state.selectedStyle] || metadataEngine.styles['amber'];
+    const styleObj = metadataEngine.styles[state.selectedStyle] || metadataEngine.styles['standard'];
 
     const injectOpts = {
       deviceProfile: state.selectedDevice,
@@ -1103,9 +1103,9 @@ document.addEventListener('DOMContentLoaded', () => {
           model: profile.model,
           software: profile.software,
           base_name: `${baseName}-${modelTag}`,
-          style_key: state.selectedStyle || 'amber',
-          style_name: styleObj ? styleObj.name : 'Amber',
-          style_index: styleObj ? styleObj.id : 4,
+          style_key: state.selectedStyle || 'standard',
+          style_name: styleObj ? styleObj.name : 'Standard',
+          style_index: styleObj ? styleObj.id : 1,
           style_version: profile.makerNoteVersion || 27,
           tone: Number((state.toneBias / 100).toFixed(2)),
           color: Number((state.colorBias / 100).toFixed(2)),
@@ -1500,7 +1500,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initialize Styles Grid, Summary Badges, Default Puck & 1-Hour Expiring Exports
   initStylesGrid();
-  updatePuckPositionFromValues(20, 40);
+  updatePuckPositionFromValues(0, 0);
   updatePhotoOptionsSummaryBadge();
   updateAdvancedSummaryBadge();
   purgeExpiredExports().then(renderRecentExports);

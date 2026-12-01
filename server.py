@@ -88,7 +88,7 @@ def resolve_style_info(style_input, custom_tone=None, custom_color=None, custom_
                 entry = v
                 break
     if not entry:
-        entry = STYLE_REGISTRY['amber']
+        entry = STYLE_REGISTRY['standard']
 
     style_id, def_tone, def_color, def_intensity, cast_name, display_name, legacy_preset = entry
 
@@ -106,7 +106,7 @@ def resolve_style_info(style_input, custom_tone=None, custom_color=None, custom_
     return (style_id, tone, color, intensity, cast_name, display_name, legacy_preset)
 
 
-def build_apple_makernote(style='amber', tone=None, color=None, intensity=None,
+def build_apple_makernote(style='standard', tone=None, color=None, intensity=None,
                           portrait=True, portrait_mode=1, version=27, style_version=3):
     """Build an Apple MakerNote blob with big-endian TIFF encoding and style bplists."""
     style_id, tone, color, intensity, _cast_name, _display_name, legacy_preset = resolve_style_info(
@@ -169,7 +169,7 @@ def build_apple_makernote(style='amber', tone=None, color=None, intensity=None,
     return header + ifd_entries + bytes(data_block)
 
 
-def generate_apple_aae(model="iPhone 18 Pro", software="27.1", style="amber",
+def generate_apple_aae(model="iPhone 18 Pro", software="27.1", style="standard",
                        tone=None, color=None, intensity=None,
                        unlock_portrait=True, portrait_mode=1, aperture=2.8,
                        width=4032, height=3024):
@@ -740,7 +740,7 @@ def graft_styles_to_heic(target_data: bytes, style_id=1, tone=0.0, color=0.0, in
 
 def _encode_stylized_heic_from_upload(uploaded_bytes: bytes, meta: dict):
     """Shared pipeline for /api/export-heic and /api/export-package."""
-    style_param = meta.get('style_key') or meta.get('style_name') or meta.get('style_index') or 'amber'
+    style_param = meta.get('style_key') or meta.get('style_name') or meta.get('style_index') or 'standard'
     style_id, tone, color, intensity, _cast_name, display_name, _legacy = resolve_style_info(
         style_param, meta.get('tone'), meta.get('color'), meta.get('intensity')
     )
@@ -919,7 +919,7 @@ def handle_api_post(handler, path: str) -> bool:
         try:
             raw_body = _read_request_body(handler)
             payload = json.loads(raw_body) if raw_body else {}
-            style_param = payload.get('style_key') or payload.get('style_name') or payload.get('style_id') or 'amber'
+            style_param = payload.get('style_key') or payload.get('style_name') or payload.get('style_id') or 'standard'
             aae_bytes = generate_apple_aae(
                 model=payload.get('model', 'iPhone 18 Pro'),
                 software=payload.get('software', '27.1'),
@@ -947,13 +947,13 @@ def handle_api_post(handler, path: str) -> bool:
                 return True
             defaults = {
                 'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
-                'style_name': 'Amber', 'style_key': 'amber', 'style_index': 4, 'style_version': 3,
-                'tone': 0.20, 'color': 0.20, 'intensity': 1.0, 'portrait': True, 'portrait_mode': 1,
+                'style_name': 'Standard', 'style_key': 'standard', 'style_index': 1, 'style_version': 3,
+                'tone': 0.0, 'color': 0.0, 'intensity': 1.0, 'portrait': True, 'portrait_mode': 1,
                 'aperture': 2.8, 'base_name': 'Photo',
             }
             defaults.update(_read_json_meta(handler))
             base_name = defaults.get('base_name', 'Photo')
-            style_param = defaults.get('style_key') or defaults.get('style_name') or defaults.get('style_index') or 'amber'
+            style_param = defaults.get('style_key') or defaults.get('style_name') or defaults.get('style_index') or 'standard'
 
             heic_bytes, _rep = _encode_stylized_heic_from_upload(uploaded_bytes, defaults)
             aae_bytes = generate_apple_aae(
