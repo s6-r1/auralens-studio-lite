@@ -310,6 +310,32 @@ body.modal-open {
   border-color: rgba(255, 255, 255, 0.34);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.github-repo-link {
+  text-decoration: none;
+  background: var(--surface-secondary);
+  border: 0.5px solid var(--separator-strong);
+  color: var(--label-primary);
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.github-repo-link:hover {
+  background: var(--surface-tertiary);
+}
+
+.github-link-label {
+  display: none;
+}
+
 /* Desktop Mac App Link: Hidden by default on Mobile/Touch */
 .desktop-download-link {
   display: none;
@@ -1734,6 +1760,16 @@ input:focus-visible + .switch-slider {
    Progressive Enhancement: Tablet & Large Phones (640px+)
    ========================================================================== */
 
+@media (min-width: 480px) {
+  .github-link-label {
+    display: inline;
+  }
+
+  .github-repo-link {
+    padding: 8px 13px;
+  }
+}
+
 @media (min-width: 640px) {
   .app-container {
     padding: var(--space-3) 18px var(--space-3);
@@ -1837,6 +1873,16 @@ input:focus-visible + .switch-slider {
     min-height: 28px;
     padding: 4px 10px;
     font-size: 12px;
+  }
+
+  .github-repo-link {
+    min-height: 30px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .desktop-download-link {
+    min-height: 30px;
   }
 
   .dropzone-container {
