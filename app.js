@@ -290,6 +290,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnDismissLegal = document.getElementById('btnDismissLegal');
   const linkFooterLegal = document.getElementById('linkFooterLegal');
 
+  const consentModal = document.getElementById('consentModal');
+  const btnAcceptConsent = document.getElementById('btnAcceptConsent');
+  const btnConsentReadTerms = document.getElementById('btnConsentReadTerms');
+
   const toastContainer = document.getElementById('toastContainer');
 
   // Working image instance for canvas
@@ -1461,13 +1465,65 @@ document.addEventListener('DOMContentLoaded', () => {
      Guide & Legal Modals
      ========================================================================== */
 
+  const CONSENT_STORAGE_KEY = 'auralens_lite_consent_v1';
+  let memoryConsentAccepted = false;
+
+  function hasAcceptedConsent() {
+    if (memoryConsentAccepted) return true;
+    try {
+      return window.localStorage.getItem(CONSENT_STORAGE_KEY) === '1';
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function saveAcceptedConsent() {
+    memoryConsentAccepted = true;
+    try {
+      window.localStorage.setItem(CONSENT_STORAGE_KEY, '1');
+    } catch (_e) {
+      // Ignore storage errors in restricted private browsing modes
+    }
+  }
+
+  function closeConsentDialog() {
+    if (consentModal) {
+      consentModal.classList.remove('active');
+    }
+    document.body.classList.remove('modal-open');
+  }
+
+  if (consentModal && !hasAcceptedConsent()) {
+    consentModal.classList.add('active');
+    document.body.classList.add('modal-open');
+  }
+
+  if (btnAcceptConsent) {
+    btnAcceptConsent.addEventListener('click', () => {
+      saveAcceptedConsent();
+      closeConsentDialog();
+    });
+  }
+
+  if (btnConsentReadTerms && legalModal) {
+    btnConsentReadTerms.addEventListener('click', () => {
+      legalModal.classList.add('active');
+    });
+  }
+
   if (btnOpenGuide) btnOpenGuide.addEventListener('click', () => guideModal.classList.add('active'));
   if (btnCloseGuide) btnCloseGuide.addEventListener('click', () => guideModal.classList.remove('active'));
   if (btnDismissGuide) btnDismissGuide.addEventListener('click', () => guideModal.classList.remove('active'));
 
   if (btnOpenLegal) btnOpenLegal.addEventListener('click', () => legalModal.classList.add('active'));
   if (btnCloseLegal) btnCloseLegal.addEventListener('click', () => legalModal.classList.remove('active'));
-  if (btnDismissLegal) btnDismissLegal.addEventListener('click', () => legalModal.classList.remove('active'));
+  if (btnDismissLegal) {
+    btnDismissLegal.addEventListener('click', () => {
+      saveAcceptedConsent();
+      legalModal.classList.remove('active');
+      closeConsentDialog();
+    });
+  }
   if (linkFooterLegal) {
     linkFooterLegal.addEventListener('click', (e) => {
       e.preventDefault();
@@ -1477,12 +1533,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (cameraModal && cameraModal.classList.contains('active')) {
+    if (legalModal && legalModal.classList.contains('active')) {
+      legalModal.classList.remove('active');
+    } else if (cameraModal && cameraModal.classList.contains('active')) {
       stopCamera();
     } else if (guideModal && guideModal.classList.contains('active')) {
       guideModal.classList.remove('active');
-    } else if (legalModal && legalModal.classList.contains('active')) {
-      legalModal.classList.remove('active');
     }
   });
 

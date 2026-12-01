@@ -169,8 +169,10 @@
               <svg class="collapsible-chevron disclosure-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 6 15 12 9 18"></polyline>
               </svg>
-              <span id="inspectorModeTitle" class="panel-title">Photo Options</span>
-              <span id="photoOptionsSummaryBadge" class="feature-tag">iPhone 18 Pro &bull; Standard &bull; HEIC</span>
+              <span class="summary-title-stack">
+                <span id="inspectorModeTitle" class="panel-title">Photo Options</span>
+                <span id="photoOptionsSummaryBadge" class="feature-tag">iPhone 18 Pro &bull; Standard &bull; HEIC</span>
+              </span>
             </span>
             <span class="photo-options-summary-right">
               <button id="btnToggleMetadata" type="button" class="btn-pill btn-compact" title="Inspect EXIF &amp; MakerNote tags">Metadata</button>
@@ -472,7 +474,7 @@
     </div>
 
     <!-- 3. Legal, Privacy & Non-Affiliation Modal -->
-    <div id="legalModal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div id="legalModal" class="guide-modal legal-modal-elevated" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
       <div class="guide-card" style="max-width: 660px;">
         <button id="btnCloseLegal" type="button" class="modal-close-btn" aria-label="Close legal notice">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -533,6 +535,21 @@
         </div>
 
         <button id="btnDismissLegal" type="button" class="btn-large btn-primary" style="margin-top:10px; width:100%;">I Understand &amp; Agree</button>
+      </div>
+    </div>
+
+    <!-- 4. First-Visit Terms & Privacy Consent Modal -->
+    <div id="consentModal" class="guide-modal consent-modal" role="dialog" aria-modal="true" aria-labelledby="consentModalTitle">
+      <div class="guide-card consent-card">
+        <img src="favicon.png" alt="" width="52" height="52" class="consent-icon">
+        <h2 id="consentModalTitle" class="consent-heading">Welcome to AuraLens Studio Lite</h2>
+        <p class="consent-body">
+          By using this tool, you agree to the <strong>Terms &amp; Disclaimer</strong> and <strong>Privacy Policy</strong>. Created photos are cached locally in your browser for up to 1 hour and automatically deleted.
+        </p>
+        <div class="consent-actions">
+          <button id="btnAcceptConsent" type="button" class="btn-large btn-primary">Continue &amp; Agree</button>
+          <button id="btnConsentReadTerms" type="button" class="btn-large btn-pill">Review Terms &amp; Privacy</button>
+        </div>
       </div>
     </div>
 
