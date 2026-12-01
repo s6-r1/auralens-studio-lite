@@ -2,9 +2,20 @@
   <img src="assets/logo.png" alt="AuraLens Studio Lite Logo" width="140" />
   <h1>AuraLens Studio Lite</h1>
   <p><strong>Image-Only Web Studio for Photographic Styles, Portrait Depth &amp; HEIC/.AAE Interoperability</strong></p>
+  <p>
+    <strong>Live Website:</strong> <a href="https://auralens-studio-lite.vercel.app">https://auralens-studio-lite.vercel.app</a>
+  </p>
 </div>
 
-**AuraLens Studio Lite** is the lightweight, **image-only web edition** of [AuraLens Studio](https://github.com/s6-r1/AuraLens-Studio), engineered for easy local or cloud web hosting. It removes the macOS-dependent Spatial Audio Mix video muxer (`AVAssetWriter` / CoreAudio) while retaining the complete Liquid Glass web workspace and Python ISO-BMFF HEIC interoperability backend.
+**AuraLens Studio Lite** is the lightweight, **image-only web edition** of [AuraLens Studio](https://github.com/s6-r1/AuraLens-Studio), engineered for easy local or cloud web hosting. It removes the macOS-dependent Spatial Audio Mix video muxer (`AVAssetWriter` / CoreAudio) while retaining the mobile-first Apple HIG web workspace and Python ISO-BMFF HEIC interoperability backend.
+
+<div align="center">
+  <br />
+  <img src="assets/screenshot-desktop.png" alt="AuraLens Studio Lite Desktop Interface" width="760" />
+  <br /><br />
+  <img src="assets/screenshot-mobile.png" alt="AuraLens Studio Lite Mobile Interface" width="260" />
+  <p><em>Desktop &amp; mobile views of <a href="https://auralens-studio-lite.vercel.app">auralens-studio-lite.vercel.app</a> with Clear Liquid Glass stage overlays, collapsed Photo Options (Standard default), and single-file .HEIC export.</em></p>
+</div>
 
 ---
 
@@ -13,7 +24,7 @@
 > - **Independent Project:** AuraLens Studio Lite is an independent, community-developed open-source software project. It is **not affiliated with, endorsed by, sponsored by, or associated with Apple Inc. or any related entities.**
 > - **Trademark Notices:** *Apple*, *iPhone*, *Apple Photos*, *AirDrop*, *Photographic Styles*, *Photonic Engine*, and *ProRAW* are registered trademarks of Apple Inc. in the United States and other jurisdictions. All product names, logos, and brands referenced herein are the property of their respective holders and are used strictly under **nominative fair use** to describe technical format compatibility and interoperability.
 > - **Disclaimer of Warranty & Limitation of Liability:** THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE. **ALWAYS MAINTAIN BACKUP COPIES OF ORIGINAL MEDIA FILES.**
-> - **Zero-Retention Privacy Guarantee:** Uploaded photos are processed transiently in memory or immediately scrubbed temporary files. No user photographs or personal data are stored, logged, or sent to third-party servers.
+> - **1-Hour Auto-Expiring Privacy Guarantee:** Created photos are cached locally in your browser's IndexedDB for up to 1 hour so you can re-download them, then automatically deleted. Server-side temporary processing files are scrubbed immediately after export (with a 1-hour maximum TTL sweep), and no user photos are sent to third-party servers.
 
 ---
 
@@ -32,8 +43,10 @@
 
 ## 🚀 Quick Start & Cloud Hosting
 
-### 1. Vercel (Free Hobby Plan — Serverless Python + Static CDN)
-1. Import the private `auralens-studio-lite` GitHub repository in the [Vercel Dashboard](https://vercel.com/new).
+### 1. Vercel (Live Production — Free Hobby Plan)
+**Live deployment:** https://auralens-studio-lite.vercel.app
+
+1. Import the `auralens-studio-lite` GitHub repository in the [Vercel Dashboard](https://vercel.com/new).
 2. Vercel automatically detects `server.py` (`Handler`) and `requirements.txt` (`pillow` + `pillow-heif`), serving static assets and `/api/*` endpoints with the `pillow-heif` engine.
 3. **Hobby Plan Note:** Serverless request/response payloads are capped at **4.5 MB** (HEIC photos up to ~3.9 MB pass through untouched; larger JPEG/PNG uploads are automatically re-encoded below the threshold before `.HEIC` grafting, or fall back cleanly to `JPEG + .AAE`).
 
@@ -60,9 +73,15 @@ Starts the web app on `http://127.0.0.1:8000` and opens it in your default brows
 ```
 auralens-studio-lite/
 ├── assets/
-│   └── logo.png           # App logo
-├── index.html             # Liquid Glass image-only workspace
-├── style.css              # Liquid Glass design system & viewport layout
+│   ├── logo.png               # App logo
+│   ├── screenshot-desktop.png # Desktop studio screenshot
+│   └── screenshot-mobile.png  # Mobile-first screenshot
+├── favicon.ico                # Multi-res website favicon
+├── favicon.png                # 256×256 website icon
+├── favicon-32x32.png          # 32×32 website icon
+├── apple-touch-icon.png       # 180×180 iOS Home Screen icon
+├── index.html                 # Mobile-first Apple HIG image workspace
+├── style.css                  # Mobile-first Apple HIG design system (light & dark)
 ├── app.js                 # Photo controller, uploader, batch queue & export
 ├── metadata-engine.js     # EXIF, Apple MakerNote, .AAE & Canvas style engine
 ├── server.py              # HTTP server & multi-backend HEIC engine (sips / pillow-heif / libheif)
