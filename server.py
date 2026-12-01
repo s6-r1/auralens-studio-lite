@@ -7,6 +7,7 @@ Runs on macOS (sips) and Linux/Docker (libheif-examples + ffmpeg).
 """
 
 import argparse
+import concurrent.futures
 import http.server
 import io
 import json
@@ -472,11 +473,18 @@ def convert_heic_to_jpeg_bytes(heic_bytes: bytes) -> bytes:
     raise RuntimeError("No HEIC conversion utility found (sips, pillow-heif, heif-convert, or ffmpeg required)")
 
 
-def _encode_hevc_still_pillow_heif(img_rgb, quality: int = 90):
+def _encode_hevc_still_pillow_heif(img_rgb, quality: int = 85):
     """Encode an RGB PIL image as a single-frame HEIC and extract (hvcC, sample)."""
     _Image, _pillow_heif = _load_pillow_heif()
     buf = io.BytesIO()
-    img_rgb.save(buf, format='HEIF', quality=quality, exif=None, xmp=None)
+    img_rgb.save(
+        buf,
+        format='HEIF',
+        quality=quality,
+        exif=None,
+        xmp=None,
+        enc_params={'preset': 'ultrafast'},
+    )
     data = buf.getvalue()
     meta = style_porter.top_box(data, 'meta')
     primary = style_porter.parse_pitm(data, meta)
@@ -511,18 +519,22 @@ def _build_grid_heic_via_pillow_heif(img_bytes: bytes, exif_tiff: bytes) -> byte
         rgb = rgb.resize((width, height), Image.Resampling.LANCZOS)
 
     cols, rows = -(-width // 512), -(-height // 512)
-    tiles = []
+    tile_images = []
     for n in range(cols * rows):
         x, y = (n % cols) * 512, (n // cols) * 512
         tile = Image.new('RGB', (512, 512))
         tile.paste(rgb.crop((x, y, min(x + 512, width), min(y + 512, height))), (0, 0))
-        tiles.append(_encode_hevc_still_pillow_heif(tile, quality=92))
+        tile_images.append(tile)
+
+    max_workers = min(4, os.cpu_count() or 2)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        tiles = list(executor.map(lambda t: _encode_hevc_still_pillow_heif(t, quality=85), tile_images))
 
     long_edge = min(style_porter.ANY_IMAGE_THUMB_EDGE, max(width, height))
     thumb_scale = long_edge / max(width, height)
     tw, th = (max(2, int(round(n * thumb_scale / 2)) * 2) for n in (width, height))
     thumb_img = rgb.resize((tw, th), Image.Resampling.LANCZOS)
-    thumb_hvcc, thumb_sample = _encode_hevc_still_pillow_heif(thumb_img, quality=85)
+    thumb_hvcc, thumb_sample = _encode_hevc_still_pillow_heif(thumb_img, quality=80)
 
     return style_porter.assemble_heic(
         width,
@@ -588,7 +600,14 @@ def _build_linear_thumbnail_heic(target_data: bytes, lt_w: int, lt_h: int,
                 work = work.transpose(Image.Transpose.ROTATE_90)
             work = work.resize((lt_w, lt_h), Image.Resampling.LANCZOS)
             out = io.BytesIO()
-            work.save(out, format='HEIF', quality=90, exif=None, xmp=None)
+            work.save(
+                out,
+                format='HEIF',
+                quality=85,
+                exif=None,
+                xmp=None,
+                enc_params={'preset': 'ultrafast'},
+            )
             return out.getvalue()
 
     temp_paths = []

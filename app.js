@@ -741,8 +741,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return ia;
   }
 
-  async function reencodeJpegWithinLimit(sourceJpegDataUrl, initialDataUrl, injectOpts, maxBytes) {
-    let bytes = dataUrlToUint8Array(initialDataUrl);
+  async function reencodeJpegWithinLimit(sourceJpegDataUrl, maxBytes) {
+    let bytes = dataUrlToUint8Array(sourceJpegDataUrl);
     if (bytes.byteLength <= maxBytes) {
       return bytes;
     }
@@ -758,18 +758,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const attempts = [
-      [1.0, 0.90],
-      [1.0, 0.80],
-      [1.0, 0.68],
-      [0.75, 0.78],
-      [0.60, 0.72],
-      [0.45, 0.68]
+      [1.0, 0.88],
+      [1.0, 0.78],
+      [1.0, 0.65],
+      [0.75, 0.75],
+      [0.60, 0.70],
+      [0.45, 0.65]
     ];
     for (const [scale, quality] of attempts) {
       const reencodedUrl = rasterizeToJpegDataUrl(img, img.naturalWidth, img.naturalHeight, quality, scale);
       if (!reencodedUrl) continue;
-      const reInjected = metadataEngine.injectJpegMetadata(reencodedUrl, injectOpts);
-      bytes = dataUrlToUint8Array(reInjected.dataUrl);
+      bytes = dataUrlToUint8Array(reencodedUrl);
       if (bytes.byteLength <= maxBytes) {
         return bytes;
       }
@@ -777,7 +776,24 @@ document.addEventListener('DOMContentLoaded', () => {
     return bytes;
   }
 
-  async function exportPhotoItem(item, sourceJpegDataUrl, width, height) {
+  function createJpegFallbackPayload(sourceJpegDataUrl, injectOpts, width, height) {
+    const result = metadataEngine.injectJpegMetadata(sourceJpegDataUrl, injectOpts);
+    const aaeContent = metadataEngine.createAppleAaeSidecar({
+      deviceProfile: state.selectedDevice,
+      photographicStyle: state.selectedStyle,
+      tone: state.toneBias,
+      color: state.colorBias,
+      intensity: state.intensity,
+      unlockPortrait: state.unlockPortrait,
+      portraitMode: parseInt(selectPortraitLighting.value, 10),
+      aperture: state.aperture,
+      width: width || 4032,
+      height: height || 3024
+    });
+    return { result, aaeContent };
+  }
+
+  async function exportPhotoItem(item, sourceJpegDataUrl, width, height, onProgress) {
     const baseName = item.name.replace(/\.[^/.]+$/, '');
     const profile = metadataEngine.profiles[state.selectedDevice] || metadataEngine.profiles['iphone-18-pro'] || metadataEngine.profiles['iphone-16-pro'];
     const modelTag = profile.model.replace(/\s+/g, '');
@@ -796,37 +812,21 @@ document.addEventListener('DOMContentLoaded', () => {
       unlockProRaw: state.unlockProRaw,
       removeLocation: state.removeLocation
     };
-    const result = metadataEngine.injectJpegMetadata(sourceJpegDataUrl, injectOpts);
-
-    const aaeContent = metadataEngine.createAppleAaeSidecar({
-      deviceProfile: state.selectedDevice,
-      photographicStyle: state.selectedStyle,
-      tone: state.toneBias,
-      color: state.colorBias,
-      intensity: state.intensity,
-      unlockPortrait: state.unlockPortrait,
-      portraitMode: parseInt(selectPortraitLighting.value, 10),
-      aperture: state.aperture,
-      width: width || 4032,
-      height: height || 3024
-    });
 
     const chosenFormat = selectFormat ? selectFormat.value : 'heic';
 
     if (chosenFormat === 'heic' && window.location.protocol.startsWith('http')) {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 55000) : null;
       try {
+        if (onProgress) onProgress('Preparing photo...');
         const isHeicSrc = item.rawBuffer && (item.isHeic || (item.file && item.file.name.match(/\.(heic|heif)$/i)));
         const useRawHeic = Boolean(isHeicSrc && item.rawBuffer.byteLength <= VERCEL_MAX_UPLOAD_BYTES);
         let uploadBlob;
         if (useRawHeic) {
           uploadBlob = new Blob([item.rawBuffer], { type: 'image/heic' });
         } else {
-          const jpegBytes = await reencodeJpegWithinLimit(
-            sourceJpegDataUrl,
-            result.dataUrl,
-            injectOpts,
-            VERCEL_MAX_UPLOAD_BYTES
-          );
+          const jpegBytes = await reencodeJpegWithinLimit(sourceJpegDataUrl, VERCEL_MAX_UPLOAD_BYTES);
           uploadBlob = new Blob([jpegBytes], { type: 'image/jpeg' });
         }
         const uploadContentType = useRawHeic ? 'image/heic' : 'image/jpeg';
@@ -850,16 +850,19 @@ document.addEventListener('DOMContentLoaded', () => {
           height: height || 3024
         };
 
+        if (onProgress) onProgress('Encoding .HEIC on server...');
         const resp = await fetch('/api/export-heic', {
           method: 'POST',
           headers: {
             'Content-Type': uploadContentType,
             'X-Photo-Meta': JSON.stringify(metaPayload)
           },
-          body: uploadBlob
+          body: uploadBlob,
+          signal: controller ? controller.signal : undefined
         });
 
         if (resp.ok) {
+          if (onProgress) onProgress('Saving .HEIC...');
           const heicBlob = await resp.blob();
           return {
             blob: heicBlob,
@@ -881,10 +884,18 @@ document.addEventListener('DOMContentLoaded', () => {
           showToast(`HEIC server error (HTTP ${resp.status}) — falling back to JPEG + .AAE.`, '⚠️');
         }
       } catch (e) {
-        console.warn('HEIC export endpoint error, falling back to JPEG + .AAE:', e);
+        if (e && e.name === 'AbortError') {
+          showToast('HEIC encoding timed out after 55s — falling back to JPEG + .AAE.', '⚠️');
+        } else {
+          console.warn('HEIC export endpoint error, falling back to JPEG + .AAE:', e);
+        }
+      } finally {
+        if (timeoutId !== null) clearTimeout(timeoutId);
       }
     }
 
+    if (onProgress) onProgress('Building JPEG + .AAE...');
+    const { result, aaeContent } = createJpegFallbackPayload(sourceJpegDataUrl, injectOpts, width, height);
     return {
       dataUrl: result.dataUrl,
       blob: await dataUrlToBlob(result.dataUrl),
@@ -904,7 +915,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const isHeicMode = !selectFormat || selectFormat.value === 'heic';
     btnProcessAndDownload.disabled = true;
-    btnProcessAndDownload.innerHTML = '<span>Processing &amp; Injecting Metadata...</span>';
+    const setBtnStatus = (text) => {
+      btnProcessAndDownload.innerHTML = `<span>${text}</span>`;
+    };
+    setBtnStatus('Preparing photo...');
 
     try {
       const current = state.files[state.activeIndex];
@@ -915,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const width = (currentImageElement && currentImageElement.naturalWidth) || 4032;
       const height = (currentImageElement && currentImageElement.naturalHeight) || 3024;
 
-      const exported = await exportPhotoItem(current, sourceJpegDataUrl, width, height);
+      const exported = await exportPhotoItem(current, sourceJpegDataUrl, width, height, setBtnStatus);
       if (exported.dataUrl) {
         downloadDataUrl(exported.dataUrl, exported.filename);
       } else {
@@ -1010,7 +1024,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     downloadDataUrl(url, filename);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   /* ==========================================================================
