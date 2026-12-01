@@ -54,6 +54,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const batchList = document.getElementById('batchList');
   const batchCount = document.getElementById('batchCount');
   const btnClearBatch = document.getElementById('btnClearBatch');
+  const desktopAppDownloadLink = document.getElementById('desktopAppDownloadLink');
+  const recentExportsContainer = document.getElementById('recentExportsContainer');
+  const recentExportsList = document.getElementById('recentExportsList');
+  const btnClearExports = document.getElementById('btnClearExports');
+
+  const isTouchOrMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (desktopAppDownloadLink && isTouchOrMobile) {
+    desktopAppDownloadLink.classList.add('is-hidden');
+  }
 
   const photoControls = document.getElementById('photoControlsSection');
   const metadataLab = document.getElementById('metadataLabSection');
@@ -76,6 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const valIntensity = document.getElementById('valIntensity');
   const chkRenderStyle = document.getElementById('chkRenderStyle');
 
+  const advancedSummaryBadge = document.getElementById('advancedSummaryBadge');
   const chkUnlockPortrait = document.getElementById('chkUnlockPortrait');
   const portraitOptionsGroup = document.getElementById('portraitOptionsGroup');
   const sliderAperture = document.getElementById('sliderAperture');
@@ -85,6 +96,174 @@ document.addEventListener('DOMContentLoaded', () => {
   const chkUnlockProRaw = document.getElementById('chkUnlockProRaw');
   const chkUnlockSpatial = document.getElementById('chkUnlockSpatial');
   const chkRemoveLocation = document.getElementById('chkRemoveLocation');
+
+  const EXPORT_TTL_MS = 60 * 60 * 1000;
+  const EXPORT_DB_NAME = 'auralens_lite_exports_v1';
+  const EXPORT_STORE_NAME = 'exports';
+
+  function openExportsDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(EXPORT_DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(EXPORT_STORE_NAME)) {
+          db.createObjectStore(EXPORT_STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+    });
+  }
+
+  async function saveCreatedExport({ filename, blob, aaeFilename, aaeBlob }) {
+    if (!blob) return;
+    const db = await openExportsDb();
+    try {
+      const now = Date.now();
+      const record = {
+        id: 'exp_' + now + '_' + Math.random().toString(36).slice(2, 7),
+        filename,
+        blob,
+        aaeFilename: aaeFilename || null,
+        aaeBlob: aaeBlob || null,
+        createdAt: now,
+        expiresAt: now + EXPORT_TTL_MS
+      };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(EXPORT_STORE_NAME, 'readwrite');
+        tx.objectStore(EXPORT_STORE_NAME).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function purgeExpiredExports() {
+    let db;
+    try {
+      db = await openExportsDb();
+    } catch (_e) {
+      return [];
+    }
+    try {
+      const now = Date.now();
+      const records = await new Promise((resolve, reject) => {
+        const tx = db.transaction(EXPORT_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(EXPORT_STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const all = req.result || [];
+          const active = [];
+          for (const rec of all) {
+            if (!rec.expiresAt || rec.expiresAt <= now) {
+              store.delete(rec.id);
+            } else {
+              active.push(rec);
+            }
+          }
+          active.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          tx.oncomplete = () => resolve(active);
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+      return records;
+    } catch (_e) {
+      return [];
+    } finally {
+      db.close();
+    }
+  }
+
+  async function deleteCreatedExport(id) {
+    const db = await openExportsDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(EXPORT_STORE_NAME, 'readwrite');
+        tx.objectStore(EXPORT_STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function clearAllCreatedExports() {
+    const db = await openExportsDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(EXPORT_STORE_NAME, 'readwrite');
+        tx.objectStore(EXPORT_STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  function renderRecentExports(records) {
+    if (!recentExportsContainer || !recentExportsList) return;
+    if (!records || records.length === 0) {
+      recentExportsContainer.style.display = 'none';
+      recentExportsList.innerHTML = '';
+      return;
+    }
+
+    recentExportsContainer.style.display = 'block';
+    recentExportsList.innerHTML = '';
+    const now = Date.now();
+
+    records.forEach((rec) => {
+      const chip = document.createElement('div');
+      chip.className = 'recent-export-item';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'recent-export-name';
+      nameEl.textContent = rec.filename;
+      nameEl.title = rec.filename;
+
+      const minsLeft = Math.max(1, Math.ceil((rec.expiresAt - now) / 60000));
+      const ttlEl = document.createElement('span');
+      ttlEl.className = 'recent-export-ttl';
+      ttlEl.textContent = `${minsLeft}m left`;
+
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'recent-export-dl';
+      dlBtn.textContent = 'Download';
+      dlBtn.addEventListener('click', () => {
+        downloadBlob(rec.blob, rec.filename);
+        if (rec.aaeBlob && rec.aaeFilename) {
+          setTimeout(() => downloadBlob(rec.aaeBlob, rec.aaeFilename), 300);
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'recent-export-del';
+      delBtn.title = 'Remove created photo';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', async () => {
+        try {
+          await deleteCreatedExport(rec.id);
+          renderRecentExports(await purgeExpiredExports());
+        } catch (_e) {
+          // Ignore delete errors
+        }
+      });
+
+      chip.appendChild(nameEl);
+      chip.appendChild(ttlEl);
+      chip.appendChild(dlBtn);
+      chip.appendChild(delBtn);
+      recentExportsList.appendChild(chip);
+    });
+  }
 
   const btnProcessAndDownload = document.getElementById('btnProcessAndDownload');
   const btnDownloadAllZip = document.getElementById('btnDownloadAllZip');
@@ -242,9 +421,32 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePhotoPreview();
   });
 
+  const LIGHTING_SHORT_LABELS = ['Natural', 'Studio', 'Contour', 'Stage', 'Stage Mono', 'High-Key'];
+
+  function updateAdvancedSummaryBadge() {
+    if (!advancedSummaryBadge) return;
+    const parts = [];
+    if (state.unlockPortrait) {
+      const lightingIdx = parseInt(selectPortraitLighting.value, 10);
+      const lightingName = LIGHTING_SHORT_LABELS[lightingIdx] || 'Studio';
+      parts.push(`f/${state.aperture.toFixed(1)}`);
+      parts.push(lightingName);
+    }
+    if (state.unlockTexture) parts.push('Texture');
+    if (state.unlockProRaw) parts.push('ProRAW');
+    if (state.unlockSpatial) parts.push('Spatial');
+    if (state.removeLocation) parts.push('No GPS');
+    advancedSummaryBadge.textContent = parts.length > 0 ? parts.join(' • ') : 'Standard';
+  }
+
   sliderAperture.addEventListener('input', (e) => {
     valAperture.textContent = `f/${parseFloat(e.target.value).toFixed(1)}`;
     state.aperture = parseFloat(e.target.value);
+    updateAdvancedSummaryBadge();
+  });
+
+  selectPortraitLighting.addEventListener('change', () => {
+    updateAdvancedSummaryBadge();
   });
 
   chkRenderStyle.addEventListener('change', (e) => {
@@ -255,22 +457,27 @@ document.addEventListener('DOMContentLoaded', () => {
   chkUnlockPortrait.addEventListener('change', (e) => {
     state.unlockPortrait = e.target.checked;
     portraitOptionsGroup.style.display = e.target.checked ? '' : 'none';
+    updateAdvancedSummaryBadge();
   });
 
   chkUnlockTexture.addEventListener('change', (e) => {
     state.unlockTexture = e.target.checked;
+    updateAdvancedSummaryBadge();
   });
 
   chkUnlockProRaw.addEventListener('change', (e) => {
     state.unlockProRaw = e.target.checked;
+    updateAdvancedSummaryBadge();
   });
 
   chkUnlockSpatial.addEventListener('change', (e) => {
     state.unlockSpatial = e.target.checked;
+    updateAdvancedSummaryBadge();
   });
 
   chkRemoveLocation.addEventListener('change', (e) => {
     state.removeLocation = e.target.checked;
+    updateAdvancedSummaryBadge();
   });
 
   selectDevice.addEventListener('change', (e) => {
@@ -930,6 +1137,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const height = (currentImageElement && currentImageElement.naturalHeight) || 3024;
 
       const exported = await exportPhotoItem(current, sourceJpegDataUrl, width, height, setBtnStatus);
+      try {
+        await saveCreatedExport({
+          filename: exported.filename,
+          blob: exported.blob,
+          aaeFilename: exported.aaeFilename,
+          aaeBlob: exported.aaeBlob
+        });
+        renderRecentExports(await purgeExpiredExports());
+      } catch (_storageErr) {
+        // Ignore storage quota or private-browsing IndexedDB restrictions
+      }
       if (exported.dataUrl) {
         downloadDataUrl(exported.dataUrl, exported.filename);
       } else {
@@ -1197,7 +1415,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Initialize Styles Grid & Default Puck Position
+  if (btnClearExports) {
+    btnClearExports.addEventListener('click', async () => {
+      try {
+        await clearAllCreatedExports();
+        renderRecentExports([]);
+        showToast('Created photos cleared');
+      } catch (_e) {
+        // Ignore clear errors
+      }
+    });
+  }
+
+  // Initialize Styles Grid, Summary Badge, Default Puck & 1-Hour Expiring Exports
   initStylesGrid();
   updatePuckPositionFromValues(20, 40);
+  updateAdvancedSummaryBadge();
+  purgeExpiredExports().then(renderRecentExports);
+  setInterval(() => {
+    purgeExpiredExports().then(renderRecentExports);
+  }, 30000);
 });

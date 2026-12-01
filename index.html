@@ -30,6 +30,22 @@
           </h1>
         </div>
       </div>
+      <a
+        id="desktopAppDownloadLink"
+        class="desktop-download-link btn-pill"
+        href="https://github.com/s6-r1/AuraLens-Studio/releases/latest"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Download AuraLens Studio desktop app for Spatial Audio Mix and offline local editing"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Download Desktop App</span>
+        <span class="desktop-link-sub">Audio Mix &amp; Local</span>
+      </a>
     </header>
 
     <!-- Privacy & Compatibility Banner -->
@@ -38,7 +54,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
         </svg>
-        <span>Private by Design — Zero-Retention In-Memory Photo Processing.</span>
+        <span>Private by Design — Created photos auto-delete after 1 hour.</span>
       </div>
       <div class="privacy-banner-right">
         <span>Target: iOS 18+ / iOS 27 Photos</span>
@@ -118,6 +134,17 @@
           </div>
           <div id="batchList" class="batch-list">
             <!-- Dynamic thumbnails -->
+          </div>
+        </div>
+
+        <!-- Recent Exports (1-Hour Expiring Storage) -->
+        <div id="recentExportsContainer" class="recent-exports-container" style="display:none;">
+          <div class="recent-exports-header">
+            <span>Created Photos (Auto-deleted after 1 hr)</span>
+            <button id="btnClearExports" class="btn-pill" style="padding:3px 9px; font-size:0.7rem;">Clear</button>
+          </div>
+          <div id="recentExportsList" class="recent-exports-list">
+            <!-- Dynamic expiring export chips -->
           </div>
         </div>
       </section>
@@ -232,96 +259,104 @@
               </div>
             </div>
 
-            <!-- Portrait & Optics Unlock -->
-            <div class="control-section">
-              <div class="section-label-group">
+            <!-- Portrait & Optics Unlock (Collapsed by Default) -->
+            <details id="advancedOptionsDetails" class="control-section collapsible-section">
+              <summary class="collapsible-summary">
                 <span class="section-label">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                   </svg>
-                  Portrait &amp; Metadata Options
+                  Portrait &amp; Metadata
                 </span>
+                <span style="display:flex; align-items:center; gap:6px;">
+                  <span id="advancedSummaryBadge" class="feature-tag">f/2.8 &bull; Studio &bull; Texture</span>
+                  <svg class="collapsible-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </span>
+              </summary>
+
+              <div class="collapsible-body">
+                <div class="compact-toggle-grid">
+                  <div class="toggle-row" title="Enables native depth slider &amp; portrait lighting in Photos">
+                    <div class="toggle-info">
+                      <span class="toggle-title">Portrait (f-stop)</span>
+                      <span class="toggle-desc">Enables depth slider</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="chkUnlockPortrait" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-row" title="Injects Deep Fusion &amp; Texture metadata">
+                    <div class="toggle-info">
+                      <span class="toggle-title">Texture &amp; Grain</span>
+                      <span class="toggle-desc">Deep Fusion detail</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="chkUnlockTexture" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-row" title="Unlocks 12-bit linear HDR headroom display">
+                    <div class="toggle-info">
+                      <span class="toggle-title">ProRAW Curve</span>
+                      <span class="toggle-desc">HDR tone headroom</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="chkUnlockProRaw">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-row" title="Flags photo for Spatial viewing on Apple Vision Pro">
+                    <div class="toggle-info">
+                      <span class="toggle-title">Spatial 3D Tag</span>
+                      <span class="toggle-desc">Vision Pro flag</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="chkUnlockSpatial">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="toggle-row" title="Strips GPS coordinates from final file">
+                    <div class="toggle-info">
+                      <span class="toggle-title">Strip Location</span>
+                      <span class="toggle-desc">Remove GPS tags</span>
+                    </div>
+                    <label class="switch">
+                      <input type="checkbox" id="chkRemoveLocation">
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div id="portraitOptionsGroup" class="two-col-row" style="margin-top:6px;">
+                  <div class="slider-group" style="margin-bottom:0;">
+                    <div class="slider-label">
+                      <span>Aperture</span>
+                      <span id="valAperture">f/2.8</span>
+                    </div>
+                    <input type="range" id="sliderAperture" class="slider-input" min="1.4" max="16" step="0.2" value="2.8">
+                  </div>
+
+                  <div>
+                    <select id="selectPortraitLighting" class="select-styled select-compact" title="Portrait Lighting Mode">
+                      <option value="1" selected>Studio Light</option>
+                      <option value="0">Natural Light</option>
+                      <option value="2">Contour Light</option>
+                      <option value="3">Stage Light</option>
+                      <option value="4">Stage Light Mono</option>
+                      <option value="5">High-Key Mono</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-
-              <div class="compact-toggle-grid">
-                <div class="toggle-row" title="Enables native depth slider &amp; portrait lighting in Photos">
-                  <div class="toggle-info">
-                    <span class="toggle-title">Portrait (f-stop)</span>
-                    <span class="toggle-desc">Enables depth slider</span>
-                  </div>
-                  <label class="switch">
-                    <input type="checkbox" id="chkUnlockPortrait" checked>
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="toggle-row" title="Injects Deep Fusion &amp; Texture metadata">
-                  <div class="toggle-info">
-                    <span class="toggle-title">Texture &amp; Grain</span>
-                    <span class="toggle-desc">Deep Fusion detail</span>
-                  </div>
-                  <label class="switch">
-                    <input type="checkbox" id="chkUnlockTexture" checked>
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="toggle-row" title="Unlocks 12-bit linear HDR headroom display">
-                  <div class="toggle-info">
-                    <span class="toggle-title">ProRAW Curve</span>
-                    <span class="toggle-desc">HDR tone headroom</span>
-                  </div>
-                  <label class="switch">
-                    <input type="checkbox" id="chkUnlockProRaw">
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="toggle-row" title="Flags photo for Spatial viewing on Apple Vision Pro">
-                  <div class="toggle-info">
-                    <span class="toggle-title">Spatial 3D Tag</span>
-                    <span class="toggle-desc">Vision Pro flag</span>
-                  </div>
-                  <label class="switch">
-                    <input type="checkbox" id="chkUnlockSpatial">
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="toggle-row" title="Strips GPS coordinates from final file">
-                  <div class="toggle-info">
-                    <span class="toggle-title">Strip Location</span>
-                    <span class="toggle-desc">Remove GPS tags</span>
-                  </div>
-                  <label class="switch">
-                    <input type="checkbox" id="chkRemoveLocation">
-                    <span class="switch-slider"></span>
-                  </label>
-                </div>
-              </div>
-
-              <div id="portraitOptionsGroup" class="two-col-row" style="margin-top:6px;">
-                <div class="slider-group" style="margin-bottom:0;">
-                  <div class="slider-label">
-                    <span>Aperture</span>
-                    <span id="valAperture">f/2.8</span>
-                  </div>
-                  <input type="range" id="sliderAperture" class="slider-input" min="1.4" max="16" step="0.2" value="2.8">
-                </div>
-
-                <div>
-                  <select id="selectPortraitLighting" class="select-styled select-compact" title="Portrait Lighting Mode">
-                    <option value="1" selected>Studio Light</option>
-                    <option value="0">Natural Light</option>
-                    <option value="2">Contour Light</option>
-                    <option value="3">Stage Light</option>
-                    <option value="4">Stage Light Mono</option>
-                    <option value="5">High-Key Mono</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+            </details>
           </div>
 
           <!-- Section 3: Metadata Lab View (Visible in Metadata mode) -->
@@ -466,9 +501,9 @@
         <div class="guide-step">
           <div class="guide-step-num" style="background:rgba(52,199,89,0.15); color:var(--accent-success);">3</div>
           <div class="guide-step-content">
-            <h3>Zero Data Retention &amp; Privacy Commitment</h3>
+            <h3>1-Hour Auto-Expiring Storage &amp; Privacy Commitment</h3>
             <p>
-              AuraLens Studio Lite is engineered with a strict <b>Zero-Retention Privacy Architecture</b>. All photo transformations are processed transiently in volatile memory or immediately scrubbed temp files. Uploaded photos are never stored, logged, or retained on disk, and no user content is sent to third-party servers.
+              AuraLens Studio Lite enforces strict <b>1-hour maximum retention</b>. Created photos are cached locally in your browser's IndexedDB for up to 1 hour so you can re-download them, then automatically deleted. Server-side temporary processing files are scrubbed immediately upon response (with a 1-hour maximum TTL sweep), and no user photos are sent to third-party servers.
             </p>
           </div>
         </div>

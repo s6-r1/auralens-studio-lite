@@ -18,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import webbrowser
 import zipfile
@@ -29,6 +30,23 @@ import style_porter
 PORT = 8000
 DIRECTORY = os.path.dirname(os.path.abspath(__file__))
 BIND_HOST = '127.0.0.1'
+TEMP_DIR = Path(tempfile.gettempdir()) / 'auralens_lite_tmp'
+TEMP_RETENTION_SECONDS = 3600
+
+
+def _cleanup_expired_temp_files(max_age_seconds: int = TEMP_RETENTION_SECONDS) -> int:
+    """Ensure TEMP_DIR exists and remove any leftover temp files older than max_age_seconds."""
+    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    removed = 0
+    for entry in TEMP_DIR.iterdir():
+        try:
+            if entry.is_file() and (now - entry.stat().st_mtime) > max_age_seconds:
+                entry.unlink()
+                removed += 1
+        except OSError:
+            pass
+    return removed
 
 # Official Apple Photographic Styles (Gen 2: iPhone 16 / iPhone 18 / iOS 27)
 # key: (style_id 1..16, default_tone, default_color, default_intensity, apple_cast_codename, display_name, legacy_preset 1..6)
@@ -407,6 +425,12 @@ def _active_heic_engine() -> str:
     return 'none'
 
 
+def _named_temp_file(suffix: str):
+    """Create a NamedTemporaryFile inside TEMP_DIR so stale files are swept within 1 hour."""
+    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    return tempfile.NamedTemporaryFile(suffix=suffix, dir=str(TEMP_DIR), delete=False)
+
+
 def convert_heic_to_jpeg_bytes(heic_bytes: bytes) -> bytes:
     """Decode HEIC bytes into JPEG bytes via sips, pillow-heif, or libheif/ffmpeg."""
     tools = _find_image_tools()
@@ -414,7 +438,7 @@ def convert_heic_to_jpeg_bytes(heic_bytes: bytes) -> bytes:
         heic_path = None
         jpg_path = None
         try:
-            with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as temp_heic:
+            with _named_temp_file('.heic') as temp_heic:
                 temp_heic.write(heic_bytes)
                 heic_path = temp_heic.name
             jpg_path = heic_path + '.jpg'
@@ -445,7 +469,7 @@ def convert_heic_to_jpeg_bytes(heic_bytes: bytes) -> bytes:
         heic_path = None
         jpg_path = None
         try:
-            with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as temp_heic:
+            with _named_temp_file('.heic') as temp_heic:
                 temp_heic.write(heic_bytes)
                 heic_path = temp_heic.name
             jpg_path = heic_path + '.jpg'
@@ -612,7 +636,7 @@ def _build_linear_thumbnail_heic(target_data: bytes, lt_w: int, lt_h: int,
 
     temp_paths = []
     try:
-        with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as f:
+        with _named_temp_file('.heic') as f:
             f.write(target_data)
             src_heic = f.name
         temp_paths.append(src_heic)
@@ -757,7 +781,7 @@ def _encode_stylized_heic_from_upload(uploaded_bytes: bytes, meta: dict):
     jpg_path = None
     heic_path = None
     try:
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_jpg:
+        with _named_temp_file('.jpg') as temp_jpg:
             temp_jpg.write(source_jpg_bytes)
             jpg_path = temp_jpg.name
         heic_path = jpg_path + '.heic'
@@ -787,7 +811,7 @@ def apply_common_headers(handler):
     handler.send_header('Access-Control-Allow-Origin', '*')
     handler.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     handler.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Photo-Meta')
-    handler.send_header('Access-Control-Expose-Headers', 'Content-Disposition')
+    handler.send_header('Access-Control-Expose-Headers', 'Content-Disposition, X-Retention-TTL')
     handler.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
     handler.send_header('X-Content-Type-Options', 'nosniff')
     handler.send_header('X-Frame-Options', 'DENY')
@@ -839,6 +863,7 @@ def handle_api_get(handler, path: str) -> bool:
             'status': 'ok',
             'edition': 'lite',
             'engine': _active_heic_engine(),
+            'retention_seconds': TEMP_RETENTION_SECONDS,
         }).encode('utf-8')
         _send_bytes(handler, 200, 'application/json', body)
         return True
@@ -849,6 +874,7 @@ def handle_api_post(handler, path: str) -> bool:
     """Handle /api/* POST routes for both local server.py and Vercel api/index.py."""
     if path == '/api/convert-heic':
         try:
+            _cleanup_expired_temp_files()
             heic_bytes = _read_request_body(handler)
             if not heic_bytes:
                 handler.send_error(400, "Empty payload")
@@ -861,6 +887,7 @@ def handle_api_post(handler, path: str) -> bool:
 
     if path == '/api/export-heic':
         try:
+            _cleanup_expired_temp_files()
             uploaded_bytes = _read_request_body(handler)
             if not uploaded_bytes:
                 handler.send_error(400, "Empty payload")
@@ -877,7 +904,10 @@ def handle_api_post(handler, path: str) -> bool:
                 200,
                 'image/heic',
                 heic_bytes,
-                {'Content-Disposition': f'inline; filename="{base_name}.heic"'},
+                {
+                    'Content-Disposition': f'inline; filename="{base_name}.heic"',
+                    'X-Retention-TTL': str(TEMP_RETENTION_SECONDS),
+                },
             )
         except Exception as e:
             import traceback
@@ -910,6 +940,7 @@ def handle_api_post(handler, path: str) -> bool:
 
     if path == '/api/export-package':
         try:
+            _cleanup_expired_temp_files()
             uploaded_bytes = _read_request_body(handler)
             if not uploaded_bytes:
                 handler.send_error(400, "Empty payload")
@@ -948,7 +979,10 @@ def handle_api_post(handler, path: str) -> bool:
                 200,
                 'application/zip',
                 zip_buffer.getvalue(),
-                {'Content-Disposition': f'attachment; filename="{base_name}-Package.zip"'},
+                {
+                    'Content-Disposition': f'attachment; filename="{base_name}-Package.zip"',
+                    'X-Retention-TTL': str(TEMP_RETENTION_SECONDS),
+                },
             )
         except Exception as e:
             handler.send_error(500, f"Server error: {str(e)}")
