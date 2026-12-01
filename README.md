@@ -1,0 +1,81 @@
+<div align="center">
+  <img src="assets/logo.png" alt="AuraLens Studio Lite Logo" width="140" />
+  <h1>AuraLens Studio Lite</h1>
+  <p><strong>Image-Only Web Studio for Photographic Styles, Portrait Depth &amp; HEIC/.AAE Interoperability</strong></p>
+</div>
+
+**AuraLens Studio Lite** is the lightweight, **image-only web edition** of [AuraLens Studio](https://github.com/s6-r1/AuraLens-Studio), engineered for easy local or cloud web hosting. It removes the macOS-dependent Spatial Audio Mix video muxer (`AVAssetWriter` / CoreAudio) while retaining the complete Liquid Glass web workspace and Python ISO-BMFF HEIC interoperability backend.
+
+---
+
+> ### ⚖️ Legal Notice & Non-Affiliation Disclaimer
+>
+> - **Independent Project:** AuraLens Studio Lite is an independent, community-developed open-source software project. It is **not affiliated with, endorsed by, sponsored by, or associated with Apple Inc. or any related entities.**
+> - **Trademark Notices:** *Apple*, *iPhone*, *Apple Photos*, *AirDrop*, *Photographic Styles*, *Photonic Engine*, and *ProRAW* are registered trademarks of Apple Inc. in the United States and other jurisdictions. All product names, logos, and brands referenced herein are the property of their respective holders and are used strictly under **nominative fair use** to describe technical format compatibility and interoperability.
+> - **Disclaimer of Warranty & Limitation of Liability:** THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE. **ALWAYS MAINTAIN BACKUP COPIES OF ORIGINAL MEDIA FILES.**
+> - **Zero-Retention Privacy Guarantee:** Uploaded photos are processed transiently in memory or immediately scrubbed temporary files. No user photographs or personal data are stored, logged, or sent to third-party servers.
+
+---
+
+## ✨ Features (Photo-Only Web Edition)
+
+- **Photographic Styles (Gen 2 / ISO-BMFF 23008-12):** Live HTML5 Canvas style preview, interactive 2D Tone & Color Pad, intensity slider, Before/After hold toggle, MakerNote Tag `0x0054` / `0x0040`, HEIF `linearthumbnail` & `styledeltamap` auxiliary item grafting (`style_porter.py`).
+- **Portrait Depth & Optics Metadata:** Interactive aperture (`f/1.4`–`f/16`), Portrait Lighting mode tags, Deep Fusion / Texture flags, ProRAW curve metadata, and optional GPS location stripping.
+- **Flexible Export Formats:**
+  - Single `.HEIC` (ready to transfer directly into Apple Photos)
+  - `JPEG + .AAE` adjustment sidecar pair
+  - Batch `.ZIP` export (`Download All (ZIP)`) via JSZip
+- **Metadata Lab Inspector:** Compare original vs. injected EXIF and MakerNote tags in-place.
+- **Cross-Platform HEIC Engine:** Uses macOS `sips` when run locally on macOS, or `libheif-examples` (`heif-enc`, `heif-convert`) + `ffmpeg` inside Linux/Docker containers.
+
+---
+
+## 🚀 Quick Start & Cloud Hosting
+
+### 1. Docker / Cloud PaaS (Render, Railway, Fly.io, Cloud Run)
+The included `Dockerfile` installs `ffmpeg` and `libheif-examples` and binds to `0.0.0.0:$PORT`:
+
+```bash
+docker build -t auralens-studio-lite .
+docker run --rm -p 8000:8000 auralens-studio-lite
+```
+
+Then open `http://localhost:8000`. Any Docker-compatible host that injects `PORT` will automatically bind to `0.0.0.0:$PORT` with `--no-browser`.
+
+### 2. Local Python Server
+```bash
+python3 server.py
+```
+Starts the web app on `http://127.0.0.1:8000` and opens it in your default browser.
+
+---
+
+## 📁 Repository Structure
+
+```
+auralens-studio-lite/
+├── assets/
+│   └── logo.png           # App logo
+├── index.html             # Liquid Glass image-only workspace
+├── style.css              # Liquid Glass design system & viewport layout
+├── app.js                 # Photo controller, uploader, batch queue & export
+├── metadata-engine.js     # EXIF, Apple MakerNote, .AAE & Canvas style engine
+├── server.py              # Cloud-hostable HTTP server (sips / libheif + ffmpeg)
+├── style_porter.py        # ISO-BMFF HEIF Photographic Style grafting engine
+├── Dockerfile             # Production Linux container (Python 3.12 + libheif + ffmpeg)
+├── .gitignore             # Ignored caches & logs
+├── piexif.js              # Client-side JPEG EXIF editor (MIT License)
+├── jszip.min.js           # Client-side ZIP archiving (MIT License)
+├── pako.min.js            # Client-side zlib compression (MIT License)
+├── heic2any.min.js        # Client-side HEIC-to-JPEG converter (MIT License)
+└── README.md              # Documentation & hosting guide
+```
+
+---
+
+## 📄 Open Source Attributions & Licenses
+
+- **JSZip:** Copyright © Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso. Licensed under the [MIT License](https://github.com/Stuk/jszip/blob/master/LICENSE.markdown).
+- **Pako:** Copyright © Vitaly Puzrin, Andrei Tuputcyn. Licensed under the [MIT License](https://github.com/nodeca/pako/blob/master/LICENSE).
+- **heic2any:** Licensed under the [MIT License](https://github.com/alexcorvi/heic2any/blob/master/LICENSE).
+- **piexifjs:** Copyright © hMatoba. Licensed under the [MIT License](https://github.com/hMatoba/piexifjs/blob/master/LICENSE.txt).
