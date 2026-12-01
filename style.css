@@ -397,7 +397,9 @@ body.empty-state #btnAddMedia {
     height: auto !important;
   }
 
-  .controls-scroll-body {
+  .controls-scroll-body,
+  .photo-options-dropdown[open] > .controls-scroll-body {
+    max-height: none;
     overflow: visible !important;
   }
 }
@@ -766,17 +768,63 @@ body.empty-state #btnAddMedia {
   color: #fff;
 }
 
-/* Right Control Column (Zero-Scroll Compact Inspector) */
+/* Right Control Column (Closed Dropdown by Default + Zero-Scroll Dock) */
 .controls-panel {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  align-self: start;
+  height: auto;
+  max-height: 100%;
   min-height: 0;
+}
+
+.photo-options-dropdown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.photo-options-summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  gap: 8px;
+}
+
+.photo-options-summary::-webkit-details-marker {
+  display: none;
+}
+
+.photo-options-dropdown:not([open]) .photo-options-summary {
+  border-bottom: none;
+}
+
+.photo-options-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.photo-options-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .controls-scroll-body {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+}
+
+.photo-options-dropdown[open] > .controls-scroll-body {
+  max-height: calc(100vh - 240px);
   overflow-y: auto;
 }
 
@@ -822,7 +870,7 @@ body.empty-state #btnAddMedia {
   flex-shrink: 0;
 }
 
-details[open] .collapsible-chevron {
+details[open] > summary .collapsible-chevron {
   transform: rotate(180deg);
 }
 

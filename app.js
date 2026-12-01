@@ -66,6 +66,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const photoControls = document.getElementById('photoControlsSection');
+  const photoOptionsDropdown = document.getElementById('photoOptionsDropdown');
+  const photoOptionsSummaryBadge = document.getElementById('photoOptionsSummaryBadge');
   const metadataLab = document.getElementById('metadataLabSection');
   const metadataLabContent = document.getElementById('metadataLabContent');
   const inspectorModeTitle = document.getElementById('inspectorModeTitle');
@@ -353,6 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.colorBias = style.color;
         styleNameBadge.textContent = style.name;
         updatePuckPositionFromValues(style.tone, style.color);
+        updatePhotoOptionsSummaryBadge();
         updatePhotoPreview();
       });
 
@@ -480,6 +483,14 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAdvancedSummaryBadge();
   });
 
+  function updatePhotoOptionsSummaryBadge() {
+    if (!photoOptionsSummaryBadge) return;
+    const profile = DEVICE_PROFILES[state.selectedDevice] || {};
+    const style = PHOTOGRAPHIC_STYLES[state.selectedStyle] || { name: 'Amber' };
+    const formatLabel = (selectFormat && selectFormat.value === 'jpeg') ? 'JPEG' : 'HEIC';
+    photoOptionsSummaryBadge.textContent = `${profile.model || 'iPhone 18 Pro'} • ${style.name} • ${formatLabel}`;
+  }
+
   selectDevice.addEventListener('change', (e) => {
     state.selectedDevice = e.target.value;
     const profile = DEVICE_PROFILES[state.selectedDevice];
@@ -490,6 +501,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </svg>
       Shot on ${profile.model}
     `;
+    updatePhotoOptionsSummaryBadge();
     updateMetadataLab();
   });
 
@@ -501,6 +513,9 @@ document.addEventListener('DOMContentLoaded', () => {
     metadataLab.style.display = mode === 'metadata' ? 'block' : 'none';
 
     if (mode === 'metadata') {
+      if (photoOptionsDropdown) {
+        photoOptionsDropdown.open = true;
+      }
       updateMetadataLab();
     }
     if (btnToggleMetadata) {
@@ -512,7 +527,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (btnToggleMetadata) {
-    btnToggleMetadata.addEventListener('click', () => {
+    btnToggleMetadata.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       setModeActive(state.activeMode === 'metadata' ? 'photo' : 'metadata');
     });
   }
@@ -930,6 +947,7 @@ document.addEventListener('DOMContentLoaded', () => {
         valFormat.textContent = isHeic ? 'High Efficiency HEIC' : 'Standard JPEG';
       }
       btnProcessAndDownload.innerHTML = isHeic ? PRIMARY_EXPORT_BTN_HTML : JPEG_EXPORT_BTN_HTML;
+      updatePhotoOptionsSummaryBadge();
     });
   }
 
@@ -1427,9 +1445,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Initialize Styles Grid, Summary Badge, Default Puck & 1-Hour Expiring Exports
+  // Initialize Styles Grid, Summary Badges, Default Puck & 1-Hour Expiring Exports
   initStylesGrid();
   updatePuckPositionFromValues(20, 40);
+  updatePhotoOptionsSummaryBadge();
   updateAdvancedSummaryBadge();
   purgeExpiredExports().then(renderRecentExports);
   setInterval(() => {

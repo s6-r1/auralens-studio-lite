@@ -151,11 +151,20 @@
 
       <!-- Right Panel: Controls & Customization -->
       <aside class="panel controls-panel">
-        <div class="panel-header">
-          <span id="inspectorModeTitle" class="panel-title">Photo Options</span>
-          <button id="btnToggleMetadata" class="btn-pill btn-compact" title="Inspect EXIF &amp; MakerNote tags">Metadata</button>
-        </div>
-        <div class="controls-scroll-body">
+        <details id="photoOptionsDropdown" class="photo-options-dropdown">
+          <summary class="panel-header photo-options-summary">
+            <span class="photo-options-summary-left">
+              <span id="inspectorModeTitle" class="panel-title">Photo Options</span>
+              <span id="photoOptionsSummaryBadge" class="feature-tag">iPhone 18 Pro &bull; Amber &bull; HEIC</span>
+            </span>
+            <span class="photo-options-summary-right">
+              <button id="btnToggleMetadata" type="button" class="btn-pill btn-compact" title="Inspect EXIF &amp; MakerNote tags">Metadata</button>
+              <svg class="collapsible-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </summary>
+          <div class="controls-scroll-body">
           <!-- Section 1: Device Preset & Output Format -->
           <div class="control-section">
             <div class="two-col-row">
@@ -378,6 +387,7 @@
             </div>
           </div>
         </div>
+        </details>
 
         <!-- Action Bar -->
         <div class="action-bar">
