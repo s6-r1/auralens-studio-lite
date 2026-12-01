@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AuraLens Studio Lite - Photographic Styles &amp; Portrait Depth Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>AuraLens Studio Lite — Photographic Styles &amp; Portrait Depth Studio</title>
   <link rel="stylesheet" href="style.css">
   <!-- Local dependencies -->
   <script src="piexif.js"></script>
@@ -14,22 +15,29 @@
 </head>
 <body class="empty-state">
   <div class="app-container">
-    <!-- Header -->
+    <!-- Functional Layer Header Bar -->
     <header class="app-header">
       <div class="brand-wrapper">
-        <div class="brand-icon">
-          <!-- Aperture / Shutter Icon -->
-          <svg viewBox="0 0 24 24">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.41 0 8 3.59 8 8 0 1.85-.63 3.55-1.69 4.9z"/>
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <line x1="12" y1="2.5" x2="14.6" y2="9.4"></line>
+            <line x1="20.2" y1="7.2" x2="15.1" y2="10.2"></line>
+            <line x1="20.2" y1="16.8" x2="13.8" y2="14.8"></line>
+            <line x1="12" y1="21.5" x2="9.4" y2="14.6"></line>
+            <line x1="3.8" y1="16.8" x2="8.9" y2="13.8"></line>
+            <line x1="3.8" y1="7.2" x2="10.2" y2="9.2"></line>
           </svg>
         </div>
         <div class="brand-title-group">
           <h1>
             AuraLens Studio Lite
-            <span class="badge-version">v1.0 &bull; Photo Edition</span>
+            <span class="badge-version">Photo Edition</span>
           </h1>
         </div>
       </div>
+
       <a
         id="desktopAppDownloadLink"
         class="desktop-download-link btn-pill"
@@ -38,64 +46,63 @@
         rel="noopener noreferrer"
         title="Download AuraLens Studio desktop app for Spatial Audio Mix and offline local editing"
       >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
         </svg>
-        <span>Download Desktop App</span>
+        <span>Mac App</span>
         <span class="desktop-link-sub">Audio Mix &amp; Local</span>
       </a>
     </header>
 
-    <!-- Privacy & Compatibility Banner -->
-    <div class="privacy-banner">
-      <div class="privacy-banner-left">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-        </svg>
-        <span>Private by Design — Created photos auto-delete after 1 hour.</span>
-      </div>
-      <div class="privacy-banner-right">
-        <span>Target: iOS 18+ / iOS 27 Photos</span>
-        <span>Supports: JPEG, PNG, HEIC</span>
-      </div>
-    </div>
-
     <!-- Main Workspace Grid -->
     <main class="workspace-grid">
-      <!-- Left Panel: Dropzone, Stage, & Batch Queue -->
-      <section class="panel left-panel">
+      <!-- Left Content Surface: Dropzone, Calibrated Stage, Batch & Recent Exports -->
+      <section class="panel left-panel" aria-label="Photo workspace">
         <div class="panel-header">
           <span class="panel-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
             </svg>
             Photo Canvas
           </span>
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div class="panel-header-actions">
             <span id="mediaInfoBadge" class="feature-tag" style="display:none;">Ready</span>
-            <button id="btnAddMedia" class="btn-pill btn-compact" title="Add photos">+ Add Photo</button>
+            <button id="btnAddMedia" type="button" class="btn-pill btn-compact" title="Add photos">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Add Photo
+            </button>
           </div>
         </div>
 
         <!-- Dropzone -->
-        <div id="dropzone" class="dropzone-container">
+        <div id="dropzone" class="dropzone-container" role="button" tabindex="0" aria-label="Drop photos here or click to browse">
           <input type="file" id="fileInput" multiple accept="image/*,.heic,.heif" style="display:none;">
-          <div class="dropzone-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
-              <path d="M12 12v9"></path>
-              <path d="m16 16-4-4-4 4"></path>
+          <span class="viewfinder-corner corner-tl" aria-hidden="true"></span>
+          <span class="viewfinder-corner corner-tr" aria-hidden="true"></span>
+          <span class="viewfinder-corner corner-bl" aria-hidden="true"></span>
+          <span class="viewfinder-corner corner-br" aria-hidden="true"></span>
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
             </svg>
           </div>
-          <h2 class="dropzone-title">Drop your photos here</h2>
-          <p class="dropzone-subtitle">Batch process up to 20 photos at once. Drag &amp; drop or click to browse from your device.</p>
+          <h2 class="dropzone-title">Drop photos to open</h2>
+          <p class="dropzone-subtitle">Add up to 20 photos at once. Created photos stay in your browser for 1 hour, then auto-delete.</p>
+          <div class="dropzone-actions">
+            <span class="dropzone-cta">Choose Photos…</span>
+          </div>
           <div class="dropzone-badges">
             <span class="dropzone-badge">JPEG / PNG</span>
             <span class="dropzone-badge">HEIC / HEIF</span>
+            <span class="dropzone-badge">iOS 18+ Styles &amp; Depth</span>
           </div>
         </div>
 
@@ -104,11 +111,12 @@
           <div class="media-stage">
             <canvas id="photoCanvas" style="display:none;"></canvas>
 
-            <!-- Live Overlays -->
+            <!-- Floating Clear Liquid Glass Overlays -->
             <div class="stage-badge-overlay">
               <div id="cameraProfileBadge" class="camera-badge">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.63-.77 1.06-1.85.94-2.92-1 .04-2.17.65-2.85 1.44-.57.65-1.06 1.74-.93 2.8 1.11.08 2.22-.57 2.84-1.32z"/>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
                 </svg>
                 Shot on iPhone 18 Pro
               </div>
@@ -119,7 +127,7 @@
 
             <!-- Before/After Pill -->
             <div class="stage-controls-overlay">
-              <button id="btnToggleBeforeAfter" class="btn-pill">
+              <button id="btnToggleBeforeAfter" type="button" class="btn-pill btn-clear-glass">
                 Hold to View Original
               </button>
             </div>
@@ -130,7 +138,7 @@
         <div id="batchContainer" class="batch-queue-container" style="display:none;">
           <div class="batch-header">
             <span>Batch Photos (<span id="batchCount">0</span>)</span>
-            <button id="btnClearBatch" class="btn-pill" style="padding:4px 10px; font-size:0.75rem;">Clear All</button>
+            <button id="btnClearBatch" type="button" class="btn-pill btn-compact">Clear All</button>
           </div>
           <div id="batchList" class="batch-list">
             <!-- Dynamic thumbnails -->
@@ -140,8 +148,8 @@
         <!-- Recent Exports (1-Hour Expiring Storage) -->
         <div id="recentExportsContainer" class="recent-exports-container" style="display:none;">
           <div class="recent-exports-header">
-            <span>Created Photos (Auto-deleted after 1 hr)</span>
-            <button id="btnClearExports" class="btn-pill" style="padding:3px 9px; font-size:0.7rem;">Clear</button>
+            <span>Created Photos &middot; Auto-deleted after 1 hr</span>
+            <button id="btnClearExports" type="button" class="btn-pill btn-compact">Clear</button>
           </div>
           <div id="recentExportsList" class="recent-exports-list">
             <!-- Dynamic expiring export chips -->
@@ -149,257 +157,233 @@
         </div>
       </section>
 
-      <!-- Right Panel: Controls & Customization -->
-      <aside class="panel controls-panel">
+      <!-- Right Inspector Column: Closed Dropdown by Default + Prominent Export -->
+      <aside class="panel controls-panel" aria-label="Export and photo options">
         <details id="photoOptionsDropdown" class="photo-options-dropdown">
           <summary class="panel-header photo-options-summary">
             <span class="photo-options-summary-left">
+              <svg class="collapsible-chevron disclosure-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 6 15 12 9 18"></polyline>
+              </svg>
               <span id="inspectorModeTitle" class="panel-title">Photo Options</span>
               <span id="photoOptionsSummaryBadge" class="feature-tag">iPhone 18 Pro &bull; Amber &bull; HEIC</span>
             </span>
             <span class="photo-options-summary-right">
               <button id="btnToggleMetadata" type="button" class="btn-pill btn-compact" title="Inspect EXIF &amp; MakerNote tags">Metadata</button>
-              <svg class="collapsible-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
             </span>
           </summary>
+
           <div class="controls-scroll-body">
-          <!-- Section 1: Device Preset & Output Format -->
-          <div class="control-section">
-            <div class="two-col-row">
-              <div>
+            <!-- Section 1: Device Preset & Output Format -->
+            <div class="control-section">
+              <div class="two-col-row">
+                <div>
+                  <div class="section-label-group">
+                    <label for="selectDevice" class="section-label">Device Model</label>
+                    <span id="chipLabel" class="feature-tag">A20 Pro</span>
+                  </div>
+                  <select id="selectDevice" class="select-styled select-compact">
+                    <option value="iphone-18-pro" selected>iPhone 18 Pro (iOS 27.1)</option>
+                    <option value="iphone-18-pro-max">iPhone 18 Pro Max (iOS 27.1)</option>
+                    <option value="iphone-16-pro">iPhone 16 Pro (48MP Fusion)</option>
+                    <option value="iphone-16-pro-max">iPhone 16 Pro Max (48MP Fusion)</option>
+                    <option value="iphone-16">iPhone 16 (48MP Fusion 2x)</option>
+                    <option value="iphone-16-plus">iPhone 16 Plus (48MP Fusion 2x)</option>
+                    <option value="iphone-15-pro-max">iPhone 15 Pro Max (ProRAW)</option>
+                  </select>
+                </div>
+
+                <div id="outputFormatCol">
+                  <div class="section-label-group">
+                    <label for="selectFormat" class="section-label">Output Format</label>
+                    <span id="valFormat" class="feature-tag">High Efficiency HEIC</span>
+                  </div>
+                  <select id="selectFormat" class="select-styled select-compact">
+                    <option value="heic" selected>Single .HEIC (AirDrop to Photos)</option>
+                    <option value="jpeg">JPEG + .AAE Sidecar</option>
+                  </select>
+                </div>
+              </div>
+              <div id="deviceFeatures" class="device-features-tags" style="display:none;">
+                <span class="feature-tag">Photographic Styles Gen 2</span>
+                <span class="feature-tag">Portrait Depth</span>
+                <span class="feature-tag">Photonic Engine</span>
+              </div>
+            </div>
+
+            <!-- Section 2: Photo Studio Controls -->
+            <div id="photoControlsSection">
+              <!-- Photographic Styles -->
+              <div class="control-section">
                 <div class="section-label-group">
-                  <span class="section-label">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-                      <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                  <span class="section-label">Photographic Styles (Gen 2)</span>
+                  <span id="styleNameBadge" class="feature-tag feature-tag-amber">Amber</span>
+                </div>
+
+                <div id="styleGrid" class="style-grid">
+                  <!-- Dynamically rendered styles cards -->
+                </div>
+
+                <div class="style-tuning-row">
+                  <!-- 2D Interactive Tone & Color Pad -->
+                  <div class="style-pad-container">
+                    <div class="style-pad-header">
+                      <span>Tone &amp; Color</span>
+                      <span class="tabular-readout">T:<b id="padToneVal">+20</b> C:<b id="padColorVal">+40</b></span>
+                    </div>
+                    <div id="stylePadArea" class="style-pad-area" aria-label="Tone and Color adjustment pad">
+                      <div id="stylePuck" class="style-puck"></div>
+                    </div>
+                    <div class="style-pad-axes">
+                      <span>Cool</span>
+                      <span>Tone</span>
+                      <span>Warm</span>
+                    </div>
+                  </div>
+
+                  <!-- Intensity + Render Toggle -->
+                  <div class="style-sliders-col">
+                    <div class="slider-group" style="margin-bottom:0;">
+                      <div class="slider-label">
+                        <label for="sliderIntensity">Intensity</label>
+                        <span id="valIntensity" class="tabular-readout">100%</span>
+                      </div>
+                      <input type="range" id="sliderIntensity" class="slider-input" min="0" max="100" value="100">
+                    </div>
+
+                    <div class="toggle-row toggle-box" title="Bake style color grade into pixels + embed metadata">
+                      <div class="toggle-info">
+                        <label for="chkRenderStyle" class="toggle-title">Render Style</label>
+                        <span class="toggle-desc">Bake grade + metadata</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkRenderStyle" checked>
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Portrait & Optics Unlock (Collapsed by Default) -->
+              <details id="advancedOptionsDetails" class="control-section collapsible-section">
+                <summary class="collapsible-summary">
+                  <span class="collapsible-summary-left">
+                    <svg class="collapsible-chevron disclosure-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="9 6 15 12 9 18"></polyline>
                     </svg>
-                    Device Model
+                    <span class="section-label">Portrait &amp; Metadata</span>
                   </span>
-                  <span id="chipLabel" class="feature-tag">A20 Pro</span>
-                </div>
-                <select id="selectDevice" class="select-styled select-compact">
-                  <option value="iphone-18-pro" selected>iPhone 18 Pro (iOS 27.1)</option>
-                  <option value="iphone-18-pro-max">iPhone 18 Pro Max (iOS 27.1)</option>
-                  <option value="iphone-16-pro">iPhone 16 Pro (48MP Fusion)</option>
-                  <option value="iphone-16-pro-max">iPhone 16 Pro Max (48MP Fusion)</option>
-                  <option value="iphone-16">iPhone 16 (48MP Fusion 2x)</option>
-                  <option value="iphone-16-plus">iPhone 16 Plus (48MP Fusion 2x)</option>
-                  <option value="iphone-15-pro-max">iPhone 15 Pro Max (ProRAW)</option>
-                </select>
-              </div>
-
-              <div id="outputFormatCol">
-                <div class="section-label-group">
-                  <span class="section-label">Output Format</span>
-                  <span id="valFormat" class="feature-tag">High Efficiency HEIC</span>
-                </div>
-                <select id="selectFormat" class="select-styled select-compact">
-                  <option value="heic" selected>Single .HEIC (AirDrop to Photos)</option>
-                  <option value="jpeg">JPEG + .AAE Sidecar</option>
-                </select>
-              </div>
-            </div>
-            <div id="deviceFeatures" class="device-features-tags" style="display:none;">
-              <span class="feature-tag">Photographic Styles Gen 2</span>
-              <span class="feature-tag">Portrait Depth</span>
-              <span class="feature-tag">Photonic Engine</span>
-            </div>
-          </div>
-
-          <!-- Section 2: Photo Studio Controls -->
-          <div id="photoControlsSection">
-            <!-- Photographic Styles -->
-            <div class="control-section">
-              <div class="section-label-group">
-                <span class="section-label">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <path d="M12 2a14.5 14.5 0 0 0 0 20 10 10 0 0 0 0-20"></path>
-                  </svg>
-                  Photographic Styles (Gen 2)
-                </span>
-                <span id="styleNameBadge" class="feature-tag" style="color:var(--accent-amber); border-color:var(--accent-amber);">Amber</span>
-              </div>
-
-              <div id="styleGrid" class="style-grid">
-                <!-- Dynamically rendered styles cards -->
-              </div>
-
-              <div class="style-tuning-row">
-                <!-- 2D Interactive Tone & Color Pad -->
-                <div class="style-pad-container">
-                  <div class="style-pad-header">
-                    <span>Tone &amp; Color Pad</span>
-                    <span>T:<b id="padToneVal">+20</b> C:<b id="padColorVal">+40</b></span>
-                  </div>
-                  <div id="stylePadArea" class="style-pad-area">
-                    <div id="stylePuck" class="style-puck"></div>
-                  </div>
-                  <div class="style-pad-axes">
-                    <span>&#9664; Cool</span>
-                    <span>&#9650; Tone &#9660;</span>
-                    <span>Warm &#9654;</span>
-                  </div>
-                </div>
-
-                <!-- Intensity + Render Toggle -->
-                <div class="style-sliders-col">
-                  <div class="slider-group" style="margin-bottom:0;">
-                    <div class="slider-label">
-                      <span>Intensity</span>
-                      <span id="valIntensity">100%</span>
-                    </div>
-                    <input type="range" id="sliderIntensity" class="slider-input" min="0" max="100" value="100">
-                  </div>
-
-                  <div class="toggle-row toggle-box" title="Bake style color grade into pixels + embed metadata">
-                    <div class="toggle-info">
-                      <span class="toggle-title">Render Style</span>
-                      <span class="toggle-desc">Bake grade + metadata</span>
-                    </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkRenderStyle" checked>
-                      <span class="switch-slider"></span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Portrait & Optics Unlock (Collapsed by Default) -->
-            <details id="advancedOptionsDetails" class="control-section collapsible-section">
-              <summary class="collapsible-summary">
-                <span class="section-label">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
-                  Portrait &amp; Metadata
-                </span>
-                <span style="display:flex; align-items:center; gap:6px;">
                   <span id="advancedSummaryBadge" class="feature-tag">f/2.8 &bull; Studio &bull; Texture</span>
-                  <svg class="collapsible-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </span>
-              </summary>
+                </summary>
 
-              <div class="collapsible-body">
-                <div class="compact-toggle-grid">
-                  <div class="toggle-row" title="Enables native depth slider &amp; portrait lighting in Photos">
-                    <div class="toggle-info">
-                      <span class="toggle-title">Portrait (f-stop)</span>
-                      <span class="toggle-desc">Enables depth slider</span>
+                <div class="collapsible-body">
+                  <div class="compact-toggle-grid">
+                    <div class="toggle-row" title="Enables native depth slider &amp; portrait lighting in Photos">
+                      <div class="toggle-info">
+                        <label for="chkUnlockPortrait" class="toggle-title">Portrait (f-stop)</label>
+                        <span class="toggle-desc">Enables depth slider</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkUnlockPortrait" checked>
+                        <span class="switch-slider"></span>
+                      </label>
                     </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkUnlockPortrait" checked>
-                      <span class="switch-slider"></span>
-                    </label>
+
+                    <div class="toggle-row" title="Injects Deep Fusion &amp; Texture metadata">
+                      <div class="toggle-info">
+                        <label for="chkUnlockTexture" class="toggle-title">Texture &amp; Grain</label>
+                        <span class="toggle-desc">Deep Fusion detail</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkUnlockTexture" checked>
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="toggle-row" title="Unlocks 12-bit linear HDR headroom display">
+                      <div class="toggle-info">
+                        <label for="chkUnlockProRaw" class="toggle-title">ProRAW Curve</label>
+                        <span class="toggle-desc">HDR tone headroom</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkUnlockProRaw">
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="toggle-row" title="Flags photo for Spatial viewing on Apple Vision Pro">
+                      <div class="toggle-info">
+                        <label for="chkUnlockSpatial" class="toggle-title">Spatial 3D Tag</label>
+                        <span class="toggle-desc">Vision Pro flag</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkUnlockSpatial">
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="toggle-row" title="Strips GPS coordinates from final file">
+                      <div class="toggle-info">
+                        <label for="chkRemoveLocation" class="toggle-title">Strip Location</label>
+                        <span class="toggle-desc">Remove GPS tags</span>
+                      </div>
+                      <label class="switch">
+                        <input type="checkbox" id="chkRemoveLocation">
+                        <span class="switch-slider"></span>
+                      </label>
+                    </div>
                   </div>
 
-                  <div class="toggle-row" title="Injects Deep Fusion &amp; Texture metadata">
-                    <div class="toggle-info">
-                      <span class="toggle-title">Texture &amp; Grain</span>
-                      <span class="toggle-desc">Deep Fusion detail</span>
+                  <div id="portraitOptionsGroup" class="two-col-row" style="margin-top:8px;">
+                    <div class="slider-group" style="margin-bottom:0;">
+                      <div class="slider-label">
+                        <label for="sliderAperture">Aperture</label>
+                        <span id="valAperture" class="tabular-readout">f/2.8</span>
+                      </div>
+                      <input type="range" id="sliderAperture" class="slider-input" min="1.4" max="16" step="0.2" value="2.8">
                     </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkUnlockTexture" checked>
-                      <span class="switch-slider"></span>
-                    </label>
-                  </div>
 
-                  <div class="toggle-row" title="Unlocks 12-bit linear HDR headroom display">
-                    <div class="toggle-info">
-                      <span class="toggle-title">ProRAW Curve</span>
-                      <span class="toggle-desc">HDR tone headroom</span>
+                    <div>
+                      <select id="selectPortraitLighting" class="select-styled select-compact" aria-label="Portrait Lighting Mode" title="Portrait Lighting Mode">
+                        <option value="1" selected>Studio Light</option>
+                        <option value="0">Natural Light</option>
+                        <option value="2">Contour Light</option>
+                        <option value="3">Stage Light</option>
+                        <option value="4">Stage Light Mono</option>
+                        <option value="5">High-Key Mono</option>
+                      </select>
                     </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkUnlockProRaw">
-                      <span class="switch-slider"></span>
-                    </label>
-                  </div>
-
-                  <div class="toggle-row" title="Flags photo for Spatial viewing on Apple Vision Pro">
-                    <div class="toggle-info">
-                      <span class="toggle-title">Spatial 3D Tag</span>
-                      <span class="toggle-desc">Vision Pro flag</span>
-                    </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkUnlockSpatial">
-                      <span class="switch-slider"></span>
-                    </label>
-                  </div>
-
-                  <div class="toggle-row" title="Strips GPS coordinates from final file">
-                    <div class="toggle-info">
-                      <span class="toggle-title">Strip Location</span>
-                      <span class="toggle-desc">Remove GPS tags</span>
-                    </div>
-                    <label class="switch">
-                      <input type="checkbox" id="chkRemoveLocation">
-                      <span class="switch-slider"></span>
-                    </label>
                   </div>
                 </div>
+              </details>
+            </div>
 
-                <div id="portraitOptionsGroup" class="two-col-row" style="margin-top:6px;">
-                  <div class="slider-group" style="margin-bottom:0;">
-                    <div class="slider-label">
-                      <span>Aperture</span>
-                      <span id="valAperture">f/2.8</span>
-                    </div>
-                    <input type="range" id="sliderAperture" class="slider-input" min="1.4" max="16" step="0.2" value="2.8">
-                  </div>
-
-                  <div>
-                    <select id="selectPortraitLighting" class="select-styled select-compact" title="Portrait Lighting Mode">
-                      <option value="1" selected>Studio Light</option>
-                      <option value="0">Natural Light</option>
-                      <option value="2">Contour Light</option>
-                      <option value="3">Stage Light</option>
-                      <option value="4">Stage Light Mono</option>
-                      <option value="5">High-Key Mono</option>
-                    </select>
-                  </div>
+            <!-- Section 3: Metadata Lab View (Visible in Metadata mode) -->
+            <div id="metadataLabSection" style="display:none;">
+              <div class="control-section">
+                <div class="section-label-group">
+                  <span class="section-label">Active Tag Inspector</span>
                 </div>
-              </div>
-            </details>
-          </div>
-
-          <!-- Section 3: Metadata Lab View (Visible in Metadata mode) -->
-          <div id="metadataLabSection" style="display:none;">
-            <div class="control-section">
-              <div class="section-label-group">
-                <span class="section-label">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="18" y1="20" x2="18" y2="10"></line>
-                    <line x1="12" y1="20" x2="12" y2="4"></line>
-                    <line x1="6" y1="20" x2="6" y2="14"></line>
-                  </svg>
-                  Active Tag Inspector
-                </span>
-              </div>
-              <div id="metadataLabContent" style="font-size:0.78rem; color:var(--text-secondary);">
-                <p>Upload a photo to inspect its native EXIF &amp; MakerNote tags compared with the injected iPhone metadata.</p>
+                <div id="metadataLabContent" class="metadata-lab-body">
+                  <p>Upload a photo to inspect its native EXIF &amp; MakerNote tags compared with the injected iPhone metadata.</p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
         </details>
 
-        <!-- Action Bar -->
+        <!-- Primary Action Bar -->
         <div class="action-bar">
-          <button id="btnProcessAndDownload" class="btn-large btn-primary" title="Downloads standalone HEIC with authentic Apple MakerNotes. AirDrops straight to iPhone Photos app!">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button id="btnProcessAndDownload" type="button" class="btn-large btn-primary" title="Downloads standalone HEIC with authentic Apple MakerNotes. AirDrops straight to iPhone Photos app!">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
             Download Single .HEIC
           </button>
-          <button id="btnDownloadAllZip" class="btn-large btn-pill" style="display:none;">
+          <button id="btnDownloadAllZip" type="button" class="btn-large btn-pill" style="display:none;">
             Download All (ZIP)
           </button>
         </div>
@@ -409,27 +393,32 @@
     <!-- Modals -->
 
     <!-- 1. Virtual Camera Viewfinder Modal -->
-    <div id="cameraModal" class="camera-viewfinder-modal">
+    <div id="cameraModal" class="camera-viewfinder-modal" role="dialog" aria-modal="true" aria-label="Virtual Camera Viewfinder">
       <div class="camera-feed-container">
         <video id="cameraVideo" autoplay playsinline muted></video>
         <canvas id="cameraCanvas" style="display:none;"></canvas>
 
         <div class="camera-hud-top">
-          <span class="camera-badge unlocked">iPhone 16 Pro Fusion Cam</span>
-          <button id="btnCloseCamera" class="modal-close-btn">&times;</button>
+          <span class="camera-badge unlocked">iPhone 18 Pro Fusion Cam</span>
+          <button id="btnCloseCamera" type="button" class="modal-close-btn" aria-label="Close camera">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
 
         <!-- Focal Length Switcher -->
         <div class="camera-lens-switcher">
-          <button class="lens-btn" data-lens="24">24mm</button>
-          <button class="lens-btn active" data-lens="28">28mm</button>
-          <button class="lens-btn" data-lens="35">35mm</button>
-          <button class="lens-btn" data-lens="48">48mm</button>
+          <button type="button" class="lens-btn" data-lens="24">24mm</button>
+          <button type="button" class="lens-btn active" data-lens="28">28mm</button>
+          <button type="button" class="lens-btn" data-lens="35">35mm</button>
+          <button type="button" class="lens-btn" data-lens="48">48mm</button>
         </div>
 
         <!-- Shutter Button -->
         <div class="camera-shutter-container">
-          <button id="btnCapturePhoto" class="shutter-btn" title="Snap Photo">
+          <button id="btnCapturePhoto" type="button" class="shutter-btn" aria-label="Capture photo" title="Snap Photo">
             <div class="shutter-btn-inner"></div>
           </button>
         </div>
@@ -437,11 +426,16 @@
     </div>
 
     <!-- 2. Step-by-Step iOS Photos Transfer Guide Modal -->
-    <div id="guideModal" class="guide-modal">
+    <div id="guideModal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
       <div class="guide-card">
-        <button id="btnCloseGuide" class="modal-close-btn">&times;</button>
-        <h2 style="font-size:1.3rem; margin-bottom:8px;">How to Access Unlocked Features in Apple Photos</h2>
-        <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:24px;">
+        <button id="btnCloseGuide" type="button" class="modal-close-btn" aria-label="Close guide">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <h2 id="guideModalTitle" class="modal-heading">How to Access Unlocked Features in Apple Photos</h2>
+        <p class="modal-subheading">
           Follow these quick steps to transfer your processed photo onto your iPhone and reveal the native Photographic Styles and Portrait Depth controls.
         </p>
 
@@ -469,21 +463,26 @@
           </div>
         </div>
 
-        <button id="btnDismissGuide" class="btn-large btn-primary" style="margin-top:10px;">Got It</button>
+        <button id="btnDismissGuide" type="button" class="btn-large btn-primary" style="margin-top:10px; width:100%;">Got It</button>
       </div>
     </div>
 
     <!-- 3. Legal, Privacy & Non-Affiliation Modal -->
-    <div id="legalModal" class="guide-modal">
-      <div class="guide-card" style="max-width: 680px; max-height: 85vh; overflow-y: auto;">
-        <button id="btnCloseLegal" class="modal-close-btn">&times;</button>
-        <h2 style="font-size:1.3rem; margin-bottom:8px;">Legal Notice, Disclaimers &amp; Privacy</h2>
-        <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:20px;">
+    <div id="legalModal" class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+      <div class="guide-card" style="max-width: 660px;">
+        <button id="btnCloseLegal" type="button" class="modal-close-btn" aria-label="Close legal notice">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <h2 id="legalModalTitle" class="modal-heading">Legal Notice, Disclaimers &amp; Privacy</h2>
+        <p class="modal-subheading">
           Please review the following non-affiliation terms, limitation of liability, and privacy commitments governing the use of AuraLens Studio Lite.
         </p>
 
         <div class="guide-step">
-          <div class="guide-step-num" style="background:rgba(255,149,0,0.15); color:var(--accent-warning);">1</div>
+          <div class="guide-step-num step-num-amber">1</div>
           <div class="guide-step-content">
             <h3>Non-Affiliation &amp; Trademark Disclaimers</h3>
             <p>
@@ -496,7 +495,7 @@
         </div>
 
         <div class="guide-step">
-          <div class="guide-step-num" style="background:rgba(255,59,48,0.15); color:var(--accent-danger);">2</div>
+          <div class="guide-step-num step-num-red">2</div>
           <div class="guide-step-content">
             <h3>"AS IS" Warranty Disclaimer &amp; Limitation of Liability</h3>
             <p>
@@ -509,7 +508,7 @@
         </div>
 
         <div class="guide-step">
-          <div class="guide-step-num" style="background:rgba(52,199,89,0.15); color:var(--accent-success);">3</div>
+          <div class="guide-step-num step-num-green">3</div>
           <div class="guide-step-content">
             <h3>1-Hour Auto-Expiring Storage &amp; Privacy Commitment</h3>
             <p>
@@ -519,7 +518,7 @@
         </div>
 
         <div class="guide-step">
-          <div class="guide-step-num" style="background:rgba(10,132,255,0.15); color:var(--accent-primary);">4</div>
+          <div class="guide-step-num">4</div>
           <div class="guide-step-content">
             <h3>Third-Party Open-Source Attributions</h3>
             <p>
@@ -529,20 +528,25 @@
           </div>
         </div>
 
-        <button id="btnDismissLegal" class="btn-large btn-primary" style="margin-top:10px;">I Understand &amp; Agree</button>
+        <button id="btnDismissLegal" type="button" class="btn-large btn-primary" style="margin-top:10px; width:100%;">I Understand &amp; Agree</button>
       </div>
     </div>
 
-    <!-- Legal Footer -->
+    <!-- Compact Status Footer (replaces heavy top privacy banner) -->
     <footer class="app-footer">
-      <span>
-        <strong>AuraLens Studio Lite</strong> — Independent open-source photo interoperability project, not affiliated with Apple Inc.
+      <span class="footer-status">
+        <span class="footer-status-dot" aria-hidden="true"></span>
+        <span>Private &middot; Auto-deleted after 1 hr &middot; Target: iOS 18+ / 27 Photos &middot; JPEG, PNG, HEIC</span>
       </span>
-      <a href="#" id="linkFooterLegal" style="color:var(--accent-primary); text-decoration:underline; cursor:pointer; flex-shrink:0;">Terms, Disclaimer &amp; Privacy</a>
+      <span class="footer-links">
+        <button id="btnOpenGuide" type="button" class="footer-link-btn">Transfer Guide</button>
+        <span class="footer-sep" aria-hidden="true">&middot;</span>
+        <a href="#" id="linkFooterLegal" class="footer-link">Terms &amp; Privacy</a>
+      </span>
     </footer>
 
     <!-- Toast Notification Container -->
-    <div id="toastContainer" class="toast-container"></div>
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
   </div>
 
   <!-- Scripts -->

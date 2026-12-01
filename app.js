@@ -300,14 +300,23 @@ document.addEventListener('DOMContentLoaded', () => {
      ========================================================================== */
 
   function showToast(message, icon = '✓') {
+    const isWarn = icon === '⚠️' || icon === '!' || icon === '⚠';
+    const isInfo = icon === 'ℹ️' || icon === 'i';
+    const iconColor = isWarn ? 'var(--signal-amber)' : (isInfo ? 'var(--accent)' : 'var(--signal-green)');
+    const iconSvg = isWarn
+      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
+      : isInfo
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
     const toast = document.createElement('div');
     toast.className = 'toast';
-    toast.innerHTML = `<span style="color:var(--accent-green); font-weight:700;">${icon}</span> <span>${message}</span>`;
+    toast.innerHTML = `${iconSvg}<span>${message}</span>`;
     toastContainer.appendChild(toast);
     setTimeout(() => {
       toast.style.opacity = '0';
       toast.style.transform = 'translateY(10px)';
-      toast.style.transition = 'all 0.3s ease';
+      toast.style.transition = 'all 0.28s ease';
       setTimeout(() => toast.remove(), 300);
     }, 3200);
   }
@@ -340,6 +349,9 @@ document.addEventListener('DOMContentLoaded', () => {
       card.className = `style-card ${key === state.selectedStyle ? 'active' : ''}`;
       card.dataset.style = key;
       card.title = style.description || style.name;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-pressed', key === state.selectedStyle ? 'true' : 'false');
 
       card.innerHTML = `
         <div class="style-color-dot" style="background:${dotColors[key] || '#fff'};"></div>
@@ -347,9 +359,13 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="style-card-desc">${style.description}</span>
       `;
 
-      card.addEventListener('click', () => {
-        document.querySelectorAll('.style-card').forEach(c => c.classList.remove('active'));
+      const activateStyle = () => {
+        document.querySelectorAll('.style-card').forEach(c => {
+          c.classList.remove('active');
+          c.setAttribute('aria-pressed', 'false');
+        });
         card.classList.add('active');
+        card.setAttribute('aria-pressed', 'true');
         state.selectedStyle = key;
         state.toneBias = style.tone;
         state.colorBias = style.color;
@@ -357,6 +373,14 @@ document.addEventListener('DOMContentLoaded', () => {
         updatePuckPositionFromValues(style.tone, style.color);
         updatePhotoOptionsSummaryBadge();
         updatePhotoPreview();
+      };
+
+      card.addEventListener('click', activateStyle);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateStyle();
+        }
       });
 
       styleGrid.appendChild(card);
@@ -496,8 +520,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const profile = DEVICE_PROFILES[state.selectedDevice];
     chipLabel.textContent = profile.chip;
     cameraProfileBadge.innerHTML = `
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.63-.77 1.06-1.85.94-2.92-1 .04-2.17.65-2.85 1.44-.57.65-1.06 1.74-.93 2.8 1.11.08 2.22-.57 2.84-1.32z"/>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
       </svg>
       Shot on ${profile.model}
     `;
@@ -552,6 +577,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   dropzone.addEventListener('click', (e) => {
     if (e.target !== fileInput) {
+      fileInput.value = '';
+      fileInput.click();
+    }
+  });
+
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
       fileInput.value = '';
       fileInput.click();
     }
@@ -807,6 +840,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const item = document.createElement('div');
       item.className = `batch-item ${idx === state.activeIndex ? 'active' : ''}`;
       item.title = fileObj.name;
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('aria-label', `Select ${fileObj.name}`);
       item.innerHTML = `
         <img src="${fileObj.origDataUrl}" alt="${fileObj.name}">
         <div class="batch-item-status">✓</div>
@@ -814,6 +850,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       item.addEventListener('click', () => {
         selectActiveFile(idx);
+      });
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectActiveFile(idx);
+        }
       });
 
       batchList.appendChild(item);
@@ -1432,6 +1474,17 @@ document.addEventListener('DOMContentLoaded', () => {
       legalModal.classList.add('active');
     });
   }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (cameraModal && cameraModal.classList.contains('active')) {
+      stopCamera();
+    } else if (guideModal && guideModal.classList.contains('active')) {
+      guideModal.classList.remove('active');
+    } else if (legalModal && legalModal.classList.contains('active')) {
+      legalModal.classList.remove('active');
+    }
+  });
 
   if (btnClearExports) {
     btnClearExports.addEventListener('click', async () => {
