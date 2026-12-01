@@ -704,13 +704,49 @@ document.addEventListener('DOMContentLoaded', () => {
     return ia;
   }
 
+  const VERCEL_MAX_JPEG_BYTES = Math.floor(4.1 * 1024 * 1024);
+
+  async function reencodeJpegWithinLimit(sourceJpegDataUrl, initialDataUrl, injectOpts, maxBytes) {
+    let bytes = dataUrlToUint8Array(initialDataUrl);
+    if (bytes.byteLength <= maxBytes) {
+      return bytes;
+    }
+
+    const img = new Image();
+    const loaded = await new Promise((resolve) => {
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = sourceJpegDataUrl;
+    });
+    if (!loaded || !img.naturalWidth || !img.naturalHeight) {
+      return bytes;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return bytes;
+    ctx.drawImage(img, 0, 0);
+
+    for (const quality of [0.85, 0.75]) {
+      const reencodedUrl = canvas.toDataURL('image/jpeg', quality);
+      const reInjected = metadataEngine.injectJpegMetadata(reencodedUrl, injectOpts);
+      bytes = dataUrlToUint8Array(reInjected.dataUrl);
+      if (bytes.byteLength <= maxBytes) {
+        return bytes;
+      }
+    }
+    return bytes;
+  }
+
   async function exportPhotoItem(item, sourceJpegDataUrl, width, height) {
     const baseName = item.name.replace(/\.[^/.]+$/, '');
     const profile = metadataEngine.profiles[state.selectedDevice] || metadataEngine.profiles['iphone-18-pro'] || metadataEngine.profiles['iphone-16-pro'];
     const modelTag = profile.model.replace(/\s+/g, '');
     const styleObj = metadataEngine.styles[state.selectedStyle] || metadataEngine.styles['amber'];
 
-    const result = metadataEngine.injectJpegMetadata(sourceJpegDataUrl, {
+    const injectOpts = {
       deviceProfile: state.selectedDevice,
       photographicStyle: state.selectedStyle,
       tone: state.toneBias,
@@ -722,7 +758,8 @@ document.addEventListener('DOMContentLoaded', () => {
       unlockSpatial: state.unlockSpatial,
       unlockProRaw: state.unlockProRaw,
       removeLocation: state.removeLocation
-    });
+    };
+    const result = metadataEngine.injectJpegMetadata(sourceJpegDataUrl, injectOpts);
 
     const aaeContent = metadataEngine.createAppleAaeSidecar({
       deviceProfile: state.selectedDevice,
@@ -742,9 +779,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chosenFormat === 'heic' && window.location.protocol.startsWith('http')) {
       try {
         const isHeicSrc = item.rawBuffer && (item.isHeic || (item.file && item.file.name.match(/\.(heic|heif)$/i)));
-        const uploadBlob = isHeicSrc
-          ? new Blob([item.rawBuffer], { type: 'image/heic' })
-          : new Blob([dataUrlToUint8Array(result.dataUrl)], { type: 'image/jpeg' });
+        let uploadBlob;
+        if (isHeicSrc) {
+          uploadBlob = new Blob([item.rawBuffer], { type: 'image/heic' });
+        } else {
+          const jpegBytes = await reencodeJpegWithinLimit(
+            sourceJpegDataUrl,
+            result.dataUrl,
+            injectOpts,
+            VERCEL_MAX_JPEG_BYTES
+          );
+          uploadBlob = new Blob([jpegBytes], { type: 'image/jpeg' });
+        }
         const uploadContentType = isHeicSrc ? 'image/heic' : 'image/jpeg';
 
         const metaPayload = {
@@ -783,6 +829,9 @@ document.addEventListener('DOMContentLoaded', () => {
             toastMessage: `Downloaded ${baseName}-${modelTag}.heic!`,
             toastIcon: '✓'
           };
+        }
+        if (resp.status === 413) {
+          showToast('Photo exceeds 4.5 MB serverless upload limit — downloading JPEG + .AAE instead.', '⚠️');
         }
       } catch (e) {
         console.warn('HEIC export endpoint error, falling back to JPEG + .AAE:', e);

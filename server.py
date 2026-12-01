@@ -219,9 +219,8 @@ def generate_apple_aae(model="iPhone 18 Pro", software="27.1", style="amber",
     return plistlib.dumps(plist_dict, fmt=plistlib.FMT_XML)
 
 
-def inject_exif_into_heic(heic_bytes, make='Apple', model='iPhone 18 Pro',
-                           software='27.1', makernote=None):
-    """Inject an Apple EXIF + MakerNote block into an existing HEIC file."""
+def build_apple_exif_tiff(make='Apple', model='iPhone 18 Pro', software='27.1', makernote=None) -> bytes:
+    """Build a big-endian TIFF EXIF block containing Make, Model, Software, and Apple MakerNote."""
     if makernote is None:
         makernote = build_apple_makernote()
 
@@ -243,7 +242,7 @@ def inject_exif_into_heic(heic_bytes, make='Apple', model='iPhone 18 Pro',
     def be(tag, typ, cnt, val):
         return struct.pack('>HHII', tag, typ, cnt, val)
 
-    new_tiff = (
+    return (
         b'MM' + struct.pack('>H', 42) + struct.pack('>I', i0s)
         + struct.pack('>H', n_ifd0)
         + be(0x010F, 2, len(make_b), om)
@@ -257,13 +256,19 @@ def inject_exif_into_heic(heic_bytes, make='Apple', model='iPhone 18 Pro',
         + make_b + model_b + software_b + makernote
     )
 
+
+def inject_exif_into_heic(heic_bytes, make='Apple', model='iPhone 18 Pro',
+                           software='27.1', makernote=None):
+    """Inject an Apple EXIF + MakerNote block into an existing HEIC file."""
+    new_tiff = build_apple_exif_tiff(make=make, model=model, software=software, makernote=makernote)
+
     mm_idx = heic_bytes.find(b'MM\x00\x2a')
     ii_idx = heic_bytes.find(b'II\x2a\x00')
     if mm_idx < 0 and ii_idx < 0:
         return heic_bytes
     tiff_idx = mm_idx if (mm_idx >= 0 and (ii_idx < 0 or mm_idx < ii_idx)) else ii_idx
 
-    end = '>'
+    end = '>' if heic_bytes[tiff_idx:tiff_idx + 2] == b'MM' else '<'
     old_tiff = heic_bytes[tiff_idx:]
     type_sizes = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
     n_e = struct.unpack_from(end + 'H', old_tiff, 8)[0]
@@ -351,25 +356,201 @@ def inject_exif_into_heic(heic_bytes, make='Apple', model='iPhone 18 Pro',
     return bytes(result)
 
 
+_PILLOW_HEIF_CACHE = None
+
+
+def _load_pillow_heif():
+    """Lazily import Pillow + pillow-heif and register the HEIF opener once."""
+    global _PILLOW_HEIF_CACHE
+    if _PILLOW_HEIF_CACHE is not None:
+        return _PILLOW_HEIF_CACHE
+    try:
+        from PIL import Image
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+        _PILLOW_HEIF_CACHE = (Image, pillow_heif)
+    except Exception:
+        _PILLOW_HEIF_CACHE = (None, None)
+    return _PILLOW_HEIF_CACHE
+
+
 def _find_image_tools():
-    """Return available image conversion binaries across macOS and Linux."""
+    """Return available image conversion binaries and Python backends."""
+    pil_image, _ = _load_pillow_heif()
+    if os.environ.get('AURALENS_FORCE_PILLOW_HEIF') == '1':
+        return {
+            'sips': None,
+            'pillow_heif': bool(pil_image),
+            'heif_enc': None,
+            'heif_convert': None,
+            'ffmpeg': None,
+        }
     return {
         'sips': shutil.which('sips') or ('/usr/bin/sips' if os.path.exists('/usr/bin/sips') else None),
+        'pillow_heif': bool(pil_image),
         'heif_enc': shutil.which('heif-enc'),
         'heif_convert': shutil.which('heif-convert'),
         'ffmpeg': shutil.which('ffmpeg'),
     }
 
 
+def _active_heic_engine() -> str:
+    """Return the active HEIC backend identifier for diagnostics and /api/health."""
+    tools = _find_image_tools()
+    if tools['sips']:
+        return 'sips'
+    if tools['pillow_heif']:
+        return 'pillow-heif'
+    if tools['heif_enc'] or tools['heif_convert'] or tools['ffmpeg']:
+        return 'libheif-cli'
+    return 'none'
+
+
+def convert_heic_to_jpeg_bytes(heic_bytes: bytes) -> bytes:
+    """Decode HEIC bytes into JPEG bytes via sips, pillow-heif, or libheif/ffmpeg."""
+    tools = _find_image_tools()
+    if tools['sips']:
+        heic_path = None
+        jpg_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as temp_heic:
+                temp_heic.write(heic_bytes)
+                heic_path = temp_heic.name
+            jpg_path = heic_path + '.jpg'
+            res = subprocess.run(
+                [tools['sips'], '-s', 'format', 'jpeg', '-s', 'formatOptions', '95', heic_path, '--out', jpg_path],
+                capture_output=True, text=True
+            )
+            if res.returncode != 0 or not os.path.exists(jpg_path):
+                raise RuntimeError(f"HEIC conversion failed: {res.stderr}")
+            return Path(jpg_path).read_bytes()
+        finally:
+            for p in (heic_path, jpg_path):
+                if p and os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+
+    if tools['pillow_heif']:
+        Image, _pillow_heif = _load_pillow_heif()
+        with Image.open(io.BytesIO(heic_bytes)) as img:
+            rgb = img.convert('RGB')
+            out = io.BytesIO()
+            rgb.save(out, format='JPEG', quality=95)
+            return out.getvalue()
+
+    if tools['heif_convert'] or tools['ffmpeg']:
+        heic_path = None
+        jpg_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as temp_heic:
+                temp_heic.write(heic_bytes)
+                heic_path = temp_heic.name
+            jpg_path = heic_path + '.jpg'
+            if tools['heif_convert']:
+                res = subprocess.run(
+                    [tools['heif_convert'], '-q', '95', heic_path, jpg_path],
+                    capture_output=True, text=True
+                )
+            else:
+                res = subprocess.run(
+                    [tools['ffmpeg'], '-y', '-i', heic_path, '-q:v', '2', jpg_path],
+                    capture_output=True, text=True
+                )
+            if res.returncode != 0 or not os.path.exists(jpg_path):
+                raise RuntimeError(f"HEIC conversion failed: {res.stderr}")
+            return Path(jpg_path).read_bytes()
+        finally:
+            for p in (heic_path, jpg_path):
+                if p and os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+
+    raise RuntimeError("No HEIC conversion utility found (sips, pillow-heif, heif-convert, or ffmpeg required)")
+
+
+def _encode_hevc_still_pillow_heif(img_rgb, quality: int = 90):
+    """Encode an RGB PIL image as a single-frame HEIC and extract (hvcC, sample)."""
+    _Image, _pillow_heif = _load_pillow_heif()
+    buf = io.BytesIO()
+    img_rgb.save(buf, format='HEIF', quality=quality, exif=None, xmp=None)
+    data = buf.getvalue()
+    meta = style_porter.top_box(data, 'meta')
+    primary = style_porter.parse_pitm(data, meta)
+    iloc = style_porter.parse_iloc(data, meta)
+    props = style_porter.parse_ipco_ipma(data, meta)
+    hvcc = style_porter.property_box_bytes(data, props, primary, 'hvcC')
+    if hvcc is None:
+        raise RuntimeError("Missing hvcC box in pillow-heif output")
+    sample = style_porter.extract_item(data, iloc, primary)
+    return hvcc, sample
+
+
+def _build_grid_heic_via_pillow_heif(img_bytes: bytes, exif_tiff: bytes) -> bytes:
+    """Decode any supported image and pack a 512x512 grid/dimg HEIC via pillow-heif."""
+    Image, _pillow_heif = _load_pillow_heif()
+    if Image is None:
+        raise RuntimeError("pillow-heif is not installed")
+    from PIL import ImageOps
+
+    with Image.open(io.BytesIO(img_bytes)) as opened:
+        image = ImageOps.exif_transpose(opened)
+        rgb = image.convert('RGB')
+
+    width, height = rgb.size
+    max_tiles = style_porter.ANY_IMAGE_MAX_TILES
+    if -(-width // 512) * -(-height // 512) > max_tiles:
+        scale = max(
+            min(cols * 512 / width, (max_tiles // cols) * 512 / height, 1.0)
+            for cols in range(1, max_tiles + 1)
+        )
+        width, height = max(2, int(width * scale)), max(2, int(height * scale))
+        rgb = rgb.resize((width, height), Image.Resampling.LANCZOS)
+
+    cols, rows = -(-width // 512), -(-height // 512)
+    tiles = []
+    for n in range(cols * rows):
+        x, y = (n % cols) * 512, (n // cols) * 512
+        tile = Image.new('RGB', (512, 512))
+        tile.paste(rgb.crop((x, y, min(x + 512, width), min(y + 512, height))), (0, 0))
+        tiles.append(_encode_hevc_still_pillow_heif(tile, quality=92))
+
+    long_edge = min(style_porter.ANY_IMAGE_THUMB_EDGE, max(width, height))
+    thumb_scale = long_edge / max(width, height)
+    tw, th = (max(2, int(round(n * thumb_scale / 2)) * 2) for n in (width, height))
+    thumb_img = rgb.resize((tw, th), Image.Resampling.LANCZOS)
+    thumb_hvcc, thumb_sample = _encode_hevc_still_pillow_heif(thumb_img, quality=85)
+
+    return style_porter.assemble_heic(
+        width,
+        height,
+        tiles,
+        (thumb_hvcc, thumb_sample, tw, th),
+        b'\x00\x00\x00\x06Exif\x00\x00' + exif_tiff,
+    )
+
+
 def _convert_jpeg_to_heic_file(jpg_path: str, heic_path: str) -> None:
-    """Convert a JPEG file to HEIC using sips (macOS), heif-enc (libheif), or ffmpeg."""
+    """Convert a JPEG file to HEIC using sips, pillow-heif, heif-enc, or ffmpeg."""
     tools = _find_image_tools()
     if tools['sips']:
         res = subprocess.run(
             [tools['sips'], '-s', 'format', 'heic', '-s', 'formatOptions', '95', jpg_path, '--out', heic_path],
             capture_output=True, text=True
         )
-    elif tools['heif_enc']:
+        if res.returncode != 0 or not os.path.exists(heic_path):
+            raise RuntimeError(f"HEIC export conversion failed: {res.stderr}")
+        return
+
+    if tools['pillow_heif']:
+        heic_bytes = _build_grid_heic_via_pillow_heif(Path(jpg_path).read_bytes(), build_apple_exif_tiff())
+        Path(heic_path).write_bytes(heic_bytes)
+        return
+
+    if tools['heif_enc']:
         res = subprocess.run(
             [tools['heif_enc'], '-q', '95', jpg_path, '-o', heic_path],
             capture_output=True, text=True
@@ -380,15 +561,36 @@ def _convert_jpeg_to_heic_file(jpg_path: str, heic_path: str) -> None:
             capture_output=True, text=True
         )
     else:
-        raise RuntimeError("HEIC export requires 'sips' (macOS), 'heif-enc' (libheif-examples), or 'ffmpeg' with libx265")
+        raise RuntimeError("HEIC export requires 'sips', 'pillow-heif', 'heif-enc', or 'ffmpeg'")
 
     if res.returncode != 0 or not os.path.exists(heic_path):
         raise RuntimeError(f"HEIC export conversion failed: {res.stderr}")
 
 
-def _build_linear_thumbnail_heic(target_data: bytes, lt_w: int, lt_h: int) -> bytes:
+def _build_linear_thumbnail_heic(target_data: bytes, lt_w: int, lt_h: int,
+                                 irot_angle: int = 0, imir_axis=None) -> bytes:
     """Render a resized single-image HEIC thumbnail for ISO-BMFF linearthumbnail grafting."""
     tools = _find_image_tools()
+    if tools['pillow_heif'] and not tools['sips']:
+        Image, _pillow_heif = _load_pillow_heif()
+        with Image.open(io.BytesIO(target_data)) as img:
+            work = img.convert('RGB')
+            # Undo HEIF display transforms so the thumbnail matches stored primary tile orientation.
+            if imir_axis is not None:
+                work = work.transpose(
+                    Image.Transpose.FLIP_LEFT_RIGHT if imir_axis == 0 else Image.Transpose.FLIP_TOP_BOTTOM
+                )
+            if irot_angle == 90:
+                work = work.transpose(Image.Transpose.ROTATE_270)
+            elif irot_angle == 180:
+                work = work.transpose(Image.Transpose.ROTATE_180)
+            elif irot_angle == 270:
+                work = work.transpose(Image.Transpose.ROTATE_90)
+            work = work.resize((lt_w, lt_h), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            work.save(out, format='HEIF', quality=90, exif=None, xmp=None)
+            return out.getvalue()
+
     temp_paths = []
     try:
         with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as f:
@@ -420,7 +622,7 @@ def _build_linear_thumbnail_heic(target_data: bytes, lt_w: int, lt_h: int) -> by
             )
             subprocess.run([tools['heif_enc'], '-q', '90', resized_png, '-o', heic_thumb], capture_output=True, check=True)
         else:
-            raise RuntimeError("Thumbnail generation requires 'sips' (macOS) or 'heif-convert' + 'ffmpeg' + 'heif-enc'")
+            raise RuntimeError("Thumbnail generation requires 'sips', 'pillow-heif', or 'heif-convert' + 'ffmpeg' + 'heif-enc'")
 
         return Path(heic_thumb).read_bytes()
     finally:
@@ -437,6 +639,8 @@ def graft_styles_to_heic(target_data: bytes, style_id=1, tone=0.0, color=0.0, in
     td = style_porter.discover_heic(target_data)
     primary = int(td['primary'])
     pw, ph = style_porter.dimensions_for_item(td['props'], primary)
+    irot_angle = style_porter.irot_angle_for_item(target_data, td['props'], primary)
+    imir_axis = style_porter.imir_axis_for_item(target_data, td['props'], primary)
 
     def generic_delta_size(w, h):
         bw, bh = (2880, 2160) if w >= h else (2160, 2880)
@@ -447,14 +651,25 @@ def graft_styles_to_heic(target_data: bytes, style_id=1, tone=0.0, color=0.0, in
     td['delta_size'] = td.get('delta_size') or style_porter.style_delta_size(pw, ph) or generic_delta_size(pw, ph)
 
     lt_w, lt_h = style_porter.STYLE_LINEAR_THUMB if pw >= ph else style_porter.STYLE_LINEAR_THUMB[::-1]
-    t_data = _build_linear_thumbnail_heic(target_data, lt_w, lt_h)
+    t_data = _build_linear_thumbnail_heic(target_data, lt_w, lt_h, irot_angle=irot_angle, imir_axis=imir_axis)
     t_meta = style_porter.top_box(t_data, 'meta')
+    t_primary = style_porter.parse_pitm(t_data, t_meta)
     t_iloc = style_porter.parse_iloc(t_data, t_meta)
     t_props = style_porter.parse_ipco_ipma(t_data, t_meta)
+    t_item = t_primary if t_iloc['items'].get(t_primary, {}).get('construction_method') == 0 else None
+    if t_item is None:
+        t_infos = style_porter.parse_iinf(t_data, t_meta)
+        hvc1_items = [
+            iid for iid, info in t_infos.items()
+            if info.get('type') == 'hvc1' and t_iloc['items'].get(iid, {}).get('construction_method') == 0
+        ]
+        if not hvc1_items:
+            raise style_porter.PortError("Linear thumbnail HEIC has no mdat hvc1 item")
+        t_item = hvc1_items[0]
 
     linear_thumb = {
-        'sample': style_porter.extract_item(t_data, t_iloc, 1),
-        'hvcC': style_porter.property_box_bytes(t_data, t_props, 1, 'hvcC'),
+        'sample': style_porter.extract_item(t_data, t_iloc, t_item),
+        'hvcC': style_porter.property_box_bytes(t_data, t_props, t_item, 'hvcC'),
         'ispe': style_porter._ispe_box(lt_w, lt_h),
         'pixi': style_porter.STYLE_PIXI_10BIT
     }
@@ -493,15 +708,38 @@ def _encode_stylized_heic_from_upload(uploaded_bytes: bytes, meta: dict):
         or (b'heic' in uploaded_bytes[:32] or b'mif1' in uploaded_bytes[:32])
     )
 
-    if is_heic_input:
-        heic_bytes, rep = graft_styles_to_heic(uploaded_bytes, style_id=style_id, tone=tone, color=color, intensity=intensity)
-        return heic_bytes, rep
+    if is_heic_input and style_porter.is_apple_shaped_heic(uploaded_bytes):
+        return graft_styles_to_heic(uploaded_bytes, style_id=style_id, tone=tone, color=color, intensity=intensity)
+
+    makernote = build_apple_makernote(
+        style=style_param,
+        tone=tone,
+        color=color,
+        intensity=intensity,
+        portrait=meta.get('portrait', True),
+        portrait_mode=int(meta.get('portrait_mode', 1)),
+        version=int(meta['software'].split('.')[0]) if '.' in str(meta['software']) else 27,
+        style_version=int(meta.get('style_version', 3)),
+    )
+
+    tools = _find_image_tools()
+    if tools['pillow_heif'] and not tools['sips']:
+        exif_tiff = build_apple_exif_tiff(
+            make=meta['make'],
+            model=meta['model'],
+            software=meta['software'],
+            makernote=makernote,
+        )
+        base_heic = _build_grid_heic_via_pillow_heif(uploaded_bytes, exif_tiff)
+        return graft_styles_to_heic(base_heic, style_id=style_id, tone=tone, color=color, intensity=intensity)
+
+    source_jpg_bytes = convert_heic_to_jpeg_bytes(uploaded_bytes) if is_heic_input else uploaded_bytes
 
     jpg_path = None
     heic_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as temp_jpg:
-            temp_jpg.write(uploaded_bytes)
+            temp_jpg.write(source_jpg_bytes)
             jpg_path = temp_jpg.name
         heic_path = jpg_path + '.heic'
         _convert_jpeg_to_heic_file(jpg_path, heic_path)
@@ -515,16 +753,6 @@ def _encode_stylized_heic_from_upload(uploaded_bytes: bytes, meta: dict):
                 except OSError:
                     pass
 
-    makernote = build_apple_makernote(
-        style=style_param,
-        tone=tone,
-        color=color,
-        intensity=intensity,
-        portrait=meta.get('portrait', True),
-        portrait_mode=int(meta.get('portrait_mode', 1)),
-        version=int(meta['software'].split('.')[0]) if '.' in str(meta['software']) else 27,
-        style_version=int(meta.get('style_version', 3)),
-    )
     base_heic = inject_exif_into_heic(
         base_heic,
         make=meta['make'],
@@ -535,19 +763,175 @@ def _encode_stylized_heic_from_upload(uploaded_bytes: bytes, meta: dict):
     return graft_styles_to_heic(base_heic, style_id=style_id, tone=tone, color=color, intensity=intensity)
 
 
+def apply_common_headers(handler):
+    """Attach shared CORS and security headers on every HTTP response."""
+    handler.send_header('Access-Control-Allow-Origin', '*')
+    handler.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    handler.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Photo-Meta')
+    handler.send_header('Access-Control-Expose-Headers', 'Content-Disposition')
+    handler.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+    handler.send_header('X-Content-Type-Options', 'nosniff')
+    handler.send_header('X-Frame-Options', 'DENY')
+    handler.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+
+
+def _send_bytes(handler, status: int, content_type: str, data: bytes, headers=None):
+    handler.send_response(status)
+    handler.send_header('Content-Type', content_type)
+    handler.send_header('Content-Length', str(len(data)))
+    if headers:
+        for k, v in headers.items():
+            handler.send_header(k, v)
+    handler.end_headers()
+    handler.wfile.write(data)
+
+
+def _read_json_meta(handler) -> dict:
+    meta_header = handler.headers.get('X-Photo-Meta', '')
+    if not meta_header:
+        return {}
+    try:
+        return json.loads(meta_header)
+    except Exception:
+        return {}
+
+
+def handle_api_get(handler, path: str) -> bool:
+    """Handle /api/* GET routes for both local server.py and Vercel api/index.py."""
+    if path == '/api/health':
+        body = json.dumps({
+            'status': 'ok',
+            'edition': 'lite',
+            'engine': _active_heic_engine(),
+        }).encode('utf-8')
+        _send_bytes(handler, 200, 'application/json', body)
+        return True
+    return False
+
+
+def handle_api_post(handler, path: str) -> bool:
+    """Handle /api/* POST routes for both local server.py and Vercel api/index.py."""
+    if path == '/api/convert-heic':
+        try:
+            content_length = int(handler.headers.get('Content-Length', 0))
+            if content_length <= 0:
+                handler.send_error(400, "Empty payload")
+                return True
+            heic_bytes = handler.rfile.read(content_length)
+            jpeg_bytes = convert_heic_to_jpeg_bytes(heic_bytes)
+            _send_bytes(handler, 200, 'image/jpeg', jpeg_bytes)
+        except Exception as e:
+            handler.send_error(500, f"Server error: {str(e)}")
+        return True
+
+    if path == '/api/export-heic':
+        try:
+            content_length = int(handler.headers.get('Content-Length', 0))
+            if content_length <= 0:
+                handler.send_error(400, "Empty payload")
+                return True
+
+            uploaded_bytes = handler.rfile.read(content_length)
+            defaults = {
+                'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
+                'style_index': 1, 'style_version': 3, 'tone': 0.0, 'color': 0.0, 'intensity': 1.0,
+            }
+            defaults.update(_read_json_meta(handler))
+            heic_bytes, _rep = _encode_stylized_heic_from_upload(uploaded_bytes, defaults)
+            base_name = defaults.get('base_name', 'Photo')
+            _send_bytes(
+                handler,
+                200,
+                'image/heic',
+                heic_bytes,
+                {'Content-Disposition': f'inline; filename="{base_name}.heic"'},
+            )
+        except Exception as e:
+            import traceback
+            print('[export-heic] ERROR:', traceback.format_exc())
+            handler.send_error(500, f"Server error: {str(e)}")
+        return True
+
+    if path == '/api/create-aae':
+        try:
+            content_length = int(handler.headers.get('Content-Length', 0))
+            payload = json.loads(handler.rfile.read(content_length)) if content_length > 0 else {}
+            style_param = payload.get('style_key') or payload.get('style_name') or payload.get('style_id') or 'amber'
+            aae_bytes = generate_apple_aae(
+                model=payload.get('model', 'iPhone 18 Pro'),
+                software=payload.get('software', '27.1'),
+                style=style_param,
+                tone=payload.get('tone'),
+                color=payload.get('color'),
+                intensity=payload.get('intensity'),
+                unlock_portrait=payload.get('unlock_portrait', True),
+                portrait_mode=int(payload.get('portrait_mode', 1)),
+                aperture=float(payload.get('aperture', 2.8)),
+                width=int(payload.get('width', 4032)),
+                height=int(payload.get('height', 3024)),
+            )
+            _send_bytes(handler, 200, 'application/xml', aae_bytes)
+        except Exception as e:
+            handler.send_error(500, f"Server error: {str(e)}")
+        return True
+
+    if path == '/api/export-package':
+        try:
+            content_length = int(handler.headers.get('Content-Length', 0))
+            if content_length <= 0:
+                handler.send_error(400, "Empty payload")
+                return True
+
+            uploaded_bytes = handler.rfile.read(content_length)
+            defaults = {
+                'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
+                'style_name': 'Amber', 'style_key': 'amber', 'style_index': 4, 'style_version': 3,
+                'tone': 0.20, 'color': 0.20, 'intensity': 1.0, 'portrait': True, 'portrait_mode': 1,
+                'aperture': 2.8, 'base_name': 'Photo',
+            }
+            defaults.update(_read_json_meta(handler))
+            base_name = defaults.get('base_name', 'Photo')
+            style_param = defaults.get('style_key') or defaults.get('style_name') or defaults.get('style_index') or 'amber'
+
+            heic_bytes, _rep = _encode_stylized_heic_from_upload(uploaded_bytes, defaults)
+            aae_bytes = generate_apple_aae(
+                model=defaults['model'],
+                software=defaults['software'],
+                style=style_param,
+                tone=defaults.get('tone'),
+                color=defaults.get('color'),
+                intensity=defaults.get('intensity'),
+                unlock_portrait=defaults.get('portrait', True),
+                portrait_mode=int(defaults.get('portrait_mode', 1)),
+                aperture=float(defaults.get('aperture', 2.8)),
+                width=int(defaults.get('width', 4032)),
+                height=int(defaults.get('height', 3024)),
+            )
+
+            zip_buffer = io.BytesIO()
+            with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr(f"{base_name}.heic", heic_bytes)
+                zf.writestr(f"{base_name}.AAE", aae_bytes)
+            _send_bytes(
+                handler,
+                200,
+                'application/zip',
+                zip_buffer.getvalue(),
+                {'Content-Disposition': f'attachment; filename="{base_name}-Package.zip"'},
+            )
+        except Exception as e:
+            handler.send_error(500, f"Server error: {str(e)}")
+        return True
+
+    return False
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=DIRECTORY, **kwargs)
 
     def end_headers(self):
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Photo-Meta')
-        self.send_header('Access-Control-Expose-Headers', 'Content-Disposition')
-        self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
-        self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('X-Frame-Options', 'DENY')
-        self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+        apply_common_headers(self)
         super().end_headers()
 
     def do_OPTIONS(self):
@@ -556,196 +940,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path == '/api/health':
-            body = json.dumps({'status': 'ok', 'edition': 'lite'}).encode('utf-8')
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Content-Length', str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+        if handle_api_get(self, parsed.path):
             return
-
         if parsed.path.startswith('/api/'):
             self.send_error(404, "Endpoint not found")
             return
-
         super().do_GET()
 
     def do_POST(self):
-        tools = _find_image_tools()
-
-        if self.path == '/api/convert-heic':
-            heic_path = None
-            jpg_path = None
-            try:
-                content_length = int(self.headers.get('Content-Length', 0))
-                if content_length <= 0:
-                    self.send_error(400, "Empty payload")
-                    return
-
-                heic_bytes = self.rfile.read(content_length)
-                with tempfile.NamedTemporaryFile(suffix='.heic', delete=False) as temp_heic:
-                    temp_heic.write(heic_bytes)
-                    heic_path = temp_heic.name
-                jpg_path = heic_path + '.jpg'
-
-                if tools['sips']:
-                    res = subprocess.run(
-                        [tools['sips'], '-s', 'format', 'jpeg', '-s', 'formatOptions', '95', heic_path, '--out', jpg_path],
-                        capture_output=True, text=True
-                    )
-                elif tools['heif_convert']:
-                    res = subprocess.run(
-                        [tools['heif_convert'], '-q', '95', heic_path, jpg_path],
-                        capture_output=True, text=True
-                    )
-                elif tools['ffmpeg']:
-                    res = subprocess.run(
-                        [tools['ffmpeg'], '-y', '-i', heic_path, '-q:v', '2', jpg_path],
-                        capture_output=True, text=True
-                    )
-                else:
-                    self.send_error(500, "No HEIC conversion utility found (sips, heif-convert, or ffmpeg required)")
-                    return
-
-                if res.returncode != 0 or not os.path.exists(jpg_path):
-                    self.send_error(500, f"HEIC conversion failed: {res.stderr}")
-                    return
-
-                jpeg_bytes = Path(jpg_path).read_bytes()
-                self.send_response(200)
-                self.send_header('Content-Type', 'image/jpeg')
-                self.send_header('Content-Length', str(len(jpeg_bytes)))
-                self.end_headers()
-                self.wfile.write(jpeg_bytes)
-            except Exception as e:
-                self.send_error(500, f"Server error: {str(e)}")
-            finally:
-                for p in (heic_path, jpg_path):
-                    if p and os.path.exists(p):
-                        try:
-                            os.remove(p)
-                        except OSError:
-                            pass
-            return
-
-        if self.path == '/api/export-heic':
-            try:
-                content_length = int(self.headers.get('Content-Length', 0))
-                if content_length <= 0:
-                    self.send_error(400, "Empty payload")
-                    return
-
-                uploaded_bytes = self.rfile.read(content_length)
-                meta_header = self.headers.get('X-Photo-Meta', '')
-                try:
-                    meta = json.loads(meta_header) if meta_header else {}
-                except Exception:
-                    meta = {}
-
-                defaults = {
-                    'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
-                    'style_index': 1, 'style_version': 3, 'tone': 0.0, 'color': 0.0, 'intensity': 1.0,
-                }
-                defaults.update(meta)
-                heic_bytes, _rep = _encode_stylized_heic_from_upload(uploaded_bytes, defaults)
-                base_name = defaults.get('base_name', 'Photo')
-
-                self.send_response(200)
-                self.send_header('Content-Type', 'image/heic')
-                self.send_header('Content-Disposition', f'inline; filename="{base_name}.heic"')
-                self.send_header('Content-Length', str(len(heic_bytes)))
-                self.end_headers()
-                self.wfile.write(heic_bytes)
-            except Exception as e:
-                import traceback
-                print('[export-heic] ERROR:', traceback.format_exc())
-                self.send_error(500, f"Server error: {str(e)}")
-            return
-
-        if self.path == '/api/create-aae':
-            try:
-                content_length = int(self.headers.get('Content-Length', 0))
-                payload = json.loads(self.rfile.read(content_length)) if content_length > 0 else {}
-                style_param = payload.get('style_key') or payload.get('style_name') or payload.get('style_id') or 'amber'
-                aae_bytes = generate_apple_aae(
-                    model=payload.get('model', 'iPhone 18 Pro'),
-                    software=payload.get('software', '27.1'),
-                    style=style_param,
-                    tone=payload.get('tone'),
-                    color=payload.get('color'),
-                    intensity=payload.get('intensity'),
-                    unlock_portrait=payload.get('unlock_portrait', True),
-                    portrait_mode=int(payload.get('portrait_mode', 1)),
-                    aperture=float(payload.get('aperture', 2.8)),
-                    width=int(payload.get('width', 4032)),
-                    height=int(payload.get('height', 3024)),
-                )
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/xml')
-                self.send_header('Content-Length', str(len(aae_bytes)))
-                self.end_headers()
-                self.wfile.write(aae_bytes)
-            except Exception as e:
-                self.send_error(500, f"Server error: {str(e)}")
-            return
-
-        if self.path == '/api/export-package':
-            try:
-                content_length = int(self.headers.get('Content-Length', 0))
-                if content_length <= 0:
-                    self.send_error(400, "Empty payload")
-                    return
-
-                uploaded_bytes = self.rfile.read(content_length)
-                meta_header = self.headers.get('X-Photo-Meta', '')
-                try:
-                    meta = json.loads(meta_header) if meta_header else {}
-                except Exception:
-                    meta = {}
-
-                defaults = {
-                    'make': 'Apple', 'model': 'iPhone 18 Pro', 'software': '27.2',
-                    'style_name': 'Amber', 'style_key': 'amber', 'style_index': 4, 'style_version': 3,
-                    'tone': 0.20, 'color': 0.20, 'intensity': 1.0, 'portrait': True, 'portrait_mode': 1,
-                    'aperture': 2.8, 'base_name': 'Photo',
-                }
-                defaults.update(meta)
-                base_name = defaults.get('base_name', 'Photo')
-                style_param = defaults.get('style_key') or defaults.get('style_name') or defaults.get('style_index') or 'amber'
-
-                heic_bytes, _rep = _encode_stylized_heic_from_upload(uploaded_bytes, defaults)
-                aae_bytes = generate_apple_aae(
-                    model=defaults['model'],
-                    software=defaults['software'],
-                    style=style_param,
-                    tone=defaults.get('tone'),
-                    color=defaults.get('color'),
-                    intensity=defaults.get('intensity'),
-                    unlock_portrait=defaults.get('portrait', True),
-                    portrait_mode=int(defaults.get('portrait_mode', 1)),
-                    aperture=float(defaults.get('aperture', 2.8)),
-                    width=int(defaults.get('width', 4032)),
-                    height=int(defaults.get('height', 3024)),
-                )
-
-                zip_buffer = io.BytesIO()
-                with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
-                    zf.writestr(f"{base_name}.heic", heic_bytes)
-                    zf.writestr(f"{base_name}.AAE", aae_bytes)
-                zip_data = zip_buffer.getvalue()
-
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/zip')
-                self.send_header('Content-Disposition', f'attachment; filename="{base_name}-Package.zip"')
-                self.send_header('Content-Length', str(len(zip_data)))
-                self.end_headers()
-                self.wfile.write(zip_data)
-            except Exception as e:
-                self.send_error(500, f"Server error: {str(e)}")
-            return
-
-        self.send_error(404, "Endpoint not found")
+        parsed = urllib.parse.urlparse(self.path)
+        if not handle_api_post(self, parsed.path):
+            self.send_error(404, "Endpoint not found")
 
     def guess_type(self, path):
         if path.endswith('.heic') or path.endswith('.heif'):
@@ -769,7 +974,7 @@ def _start_server(host, port, no_browser):
         print("  AuraLens Studio Lite - Image-Only Server Running")
         print(f"  URL: {url}")
         print(f"  Serving from: {DIRECTORY}")
-        print("  HEIC Engine: " + ("macOS sips" if os.path.exists('/usr/bin/sips') else "libheif / ffmpeg"))
+        print(f"  HEIC Engine: {_active_heic_engine()}")
         print("=" * 65)
         sys.stdout.flush()
         if not no_browser:
