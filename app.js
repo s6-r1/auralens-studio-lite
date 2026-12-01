@@ -7,6 +7,22 @@ document.addEventListener('DOMContentLoaded', () => {
   // Engine
   const metadataEngine = new MetadataEngine();
 
+  // iOS Safari safe canvas & Vercel serverless payload limits
+  const MAX_CANVAS_EDGE = 4032;
+  const MAX_CANVAS_PIXELS = 12500000;
+  const VERCEL_MAX_UPLOAD_BYTES = Math.floor(3.8 * 1024 * 1024);
+
+  function fitCanvasDimensions(w, h) {
+    if (!w || !h) return { width: 0, height: 0 };
+    const edgeScale = Math.max(w, h) > MAX_CANVAS_EDGE ? (MAX_CANVAS_EDGE / Math.max(w, h)) : 1;
+    const pixelScale = (w * h) > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / (w * h)) : 1;
+    const scale = Math.min(edgeScale, pixelScale, 1);
+    return {
+      width: Math.max(2, Math.round(w * scale)),
+      height: Math.max(2, Math.round(h * scale))
+    };
+  }
+
   // App State (Photo-only)
   const state = {
     activeMode: 'photo', // 'photo' | 'metadata'
@@ -361,20 +377,39 @@ document.addEventListener('DOMContentLoaded', () => {
      Tier 3: Client-side heic2any WebAssembly/Worker fallback
      ========================================================================== */
 
+  function rasterizeToJpegDataUrl(source, srcW, srcH, quality = 0.95, scale = 1.0) {
+    const base = fitCanvasDimensions(srcW, srcH);
+    const targetW = Math.max(2, Math.round(base.width * scale));
+    const targetH = Math.max(2, Math.round(base.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (!dataUrl || !dataUrl.startsWith('data:image/jpeg') || dataUrl.length < 100) {
+      return null;
+    }
+    return dataUrl;
+  }
+
   async function convertHeicFile(file) {
     // Tier 1A: Native createImageBitmap
     if (typeof createImageBitmap === 'function') {
       try {
         const bitmap = await createImageBitmap(file);
-        if (bitmap && bitmap.width > 0) {
-          const canvas = document.createElement('canvas');
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(bitmap, 0, 0);
-          bitmap.close();
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.98);
-          return { dataUrl, method: 'Native Browser Decoder' };
+        try {
+          if (bitmap && bitmap.width > 0) {
+            const dataUrl = rasterizeToJpegDataUrl(bitmap, bitmap.width, bitmap.height, 0.95);
+            if (dataUrl) {
+              return { dataUrl, method: 'Native Browser Decoder' };
+            }
+          }
+        } finally {
+          if (bitmap && typeof bitmap.close === 'function') {
+            bitmap.close();
+          }
         }
       } catch (_e) {
         // Proceed to next tier
@@ -384,22 +419,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tier 1B: Native Image Element Decode (Safari)
     try {
       const nativeUrl = URL.createObjectURL(file);
-      const nativeImg = new Image();
-      const loaded = await new Promise((resolve) => {
-        nativeImg.onload = () => resolve(true);
-        nativeImg.onerror = () => resolve(false);
-        nativeImg.src = nativeUrl;
-      });
-      if (loaded && nativeImg.naturalWidth > 0) {
-        const canvas = document.createElement('canvas');
-        canvas.width = nativeImg.naturalWidth;
-        canvas.height = nativeImg.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(nativeImg, 0, 0);
+      try {
+        const nativeImg = new Image();
+        const loaded = await new Promise((resolve) => {
+          nativeImg.onload = () => resolve(true);
+          nativeImg.onerror = () => resolve(false);
+          nativeImg.src = nativeUrl;
+        });
+        if (loaded && nativeImg.naturalWidth > 0) {
+          const dataUrl = rasterizeToJpegDataUrl(nativeImg, nativeImg.naturalWidth, nativeImg.naturalHeight, 0.95);
+          if (dataUrl) {
+            return { dataUrl, method: 'Native Safari Decoder' };
+          }
+        }
+      } finally {
         URL.revokeObjectURL(nativeUrl);
-        return { dataUrl: canvas.toDataURL('image/jpeg', 0.98), method: 'Native Safari Decoder' };
       }
-      URL.revokeObjectURL(nativeUrl);
     } catch (_e) {
       // Proceed to Tier 2
     }
@@ -611,14 +646,16 @@ document.addEventListener('DOMContentLoaded', () => {
   function updatePhotoPreview() {
     if (!currentImageElement || state.files.length === 0) return;
 
-    const w = currentImageElement.naturalWidth;
-    const h = currentImageElement.naturalHeight;
+    const { width: cw, height: ch } = fitCanvasDimensions(
+      currentImageElement.naturalWidth,
+      currentImageElement.naturalHeight
+    );
 
-    photoCanvas.width = w;
-    photoCanvas.height = h;
+    photoCanvas.width = cw;
+    photoCanvas.height = ch;
     const ctx = photoCanvas.getContext('2d');
 
-    ctx.drawImage(currentImageElement, 0, 0);
+    ctx.drawImage(currentImageElement, 0, 0, cw, ch);
 
     if (isShowingOriginal || !state.renderStyle) {
       return;
@@ -626,8 +663,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     metadataEngine.applyPhotographicStyleToCanvas(
       ctx,
-      w,
-      h,
+      cw,
+      ch,
       state.selectedStyle,
       state.toneBias,
       state.colorBias,
@@ -704,8 +741,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return ia;
   }
 
-  const VERCEL_MAX_JPEG_BYTES = Math.floor(4.1 * 1024 * 1024);
-
   async function reencodeJpegWithinLimit(sourceJpegDataUrl, initialDataUrl, injectOpts, maxBytes) {
     let bytes = dataUrlToUint8Array(initialDataUrl);
     if (bytes.byteLength <= maxBytes) {
@@ -722,15 +757,17 @@ document.addEventListener('DOMContentLoaded', () => {
       return bytes;
     }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return bytes;
-    ctx.drawImage(img, 0, 0);
-
-    for (const quality of [0.85, 0.75]) {
-      const reencodedUrl = canvas.toDataURL('image/jpeg', quality);
+    const attempts = [
+      [1.0, 0.90],
+      [1.0, 0.80],
+      [1.0, 0.68],
+      [0.75, 0.78],
+      [0.60, 0.72],
+      [0.45, 0.68]
+    ];
+    for (const [scale, quality] of attempts) {
+      const reencodedUrl = rasterizeToJpegDataUrl(img, img.naturalWidth, img.naturalHeight, quality, scale);
+      if (!reencodedUrl) continue;
       const reInjected = metadataEngine.injectJpegMetadata(reencodedUrl, injectOpts);
       bytes = dataUrlToUint8Array(reInjected.dataUrl);
       if (bytes.byteLength <= maxBytes) {
@@ -779,19 +816,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chosenFormat === 'heic' && window.location.protocol.startsWith('http')) {
       try {
         const isHeicSrc = item.rawBuffer && (item.isHeic || (item.file && item.file.name.match(/\.(heic|heif)$/i)));
+        const useRawHeic = Boolean(isHeicSrc && item.rawBuffer.byteLength <= VERCEL_MAX_UPLOAD_BYTES);
         let uploadBlob;
-        if (isHeicSrc) {
+        if (useRawHeic) {
           uploadBlob = new Blob([item.rawBuffer], { type: 'image/heic' });
         } else {
           const jpegBytes = await reencodeJpegWithinLimit(
             sourceJpegDataUrl,
             result.dataUrl,
             injectOpts,
-            VERCEL_MAX_JPEG_BYTES
+            VERCEL_MAX_UPLOAD_BYTES
           );
           uploadBlob = new Blob([jpegBytes], { type: 'image/jpeg' });
         }
-        const uploadContentType = isHeicSrc ? 'image/heic' : 'image/jpeg';
+        const uploadContentType = useRawHeic ? 'image/heic' : 'image/jpeg';
 
         const metaPayload = {
           make: profile.make || 'Apple',
@@ -870,8 +908,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const current = state.files[state.activeIndex];
-      const sourceJpegDataUrl = state.renderStyle
-        ? photoCanvas.toDataURL('image/jpeg', 0.98)
+      const canvasUrl = state.renderStyle ? photoCanvas.toDataURL('image/jpeg', 0.92) : null;
+      const sourceJpegDataUrl = (canvasUrl && canvasUrl.startsWith('data:image/jpeg') && canvasUrl.length > 100)
+        ? canvasUrl
         : current.origDataUrl;
       const width = (currentImageElement && currentImageElement.naturalWidth) || 4032;
       const height = (currentImageElement && currentImageElement.naturalHeight) || 3024;
@@ -916,17 +955,18 @@ document.addEventListener('DOMContentLoaded', () => {
           img.src = item.origDataUrl;
         });
 
+        const { width: cw, height: ch } = fitCanvasDimensions(img.naturalWidth, img.naturalHeight);
         const offCanvas = document.createElement('canvas');
-        offCanvas.width = img.naturalWidth;
-        offCanvas.height = img.naturalHeight;
+        offCanvas.width = cw;
+        offCanvas.height = ch;
         const offCtx = offCanvas.getContext('2d');
-        offCtx.drawImage(img, 0, 0);
+        offCtx.drawImage(img, 0, 0, cw, ch);
 
         if (state.renderStyle) {
           metadataEngine.applyPhotographicStyleToCanvas(
             offCtx,
-            offCanvas.width,
-            offCanvas.height,
+            cw,
+            ch,
             state.selectedStyle,
             state.toneBias,
             state.colorBias,
@@ -934,8 +974,9 @@ document.addEventListener('DOMContentLoaded', () => {
           );
         }
 
-        const jpegDataUrl = state.renderStyle
-          ? offCanvas.toDataURL('image/jpeg', 0.98)
+        const offUrl = state.renderStyle ? offCanvas.toDataURL('image/jpeg', 0.92) : null;
+        const jpegDataUrl = (offUrl && offUrl.startsWith('data:image/jpeg') && offUrl.length > 100)
+          ? offUrl
           : item.origDataUrl;
 
         const exported = await exportPhotoItem(item, jpegDataUrl, img.naturalWidth, img.naturalHeight);
